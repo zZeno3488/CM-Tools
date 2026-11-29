@@ -1,5 +1,5 @@
-let enableWT = true;
-let enableWV = true;
+let enableWT = false;
+let enableWV = false;
 let targetWT = "8.00h";
 let targetWV = "1000";
 
@@ -7,8 +7,8 @@ function loadAuditOverrideConfig() {
   chrome.storage.local.get(
     ["enableWorkingTime", "enableWorkingVolume", "customWorkingTime", "customWorkingVolume"],
     (res) => {
-      enableWT = res.enableWorkingTime !== false;
-      enableWV = res.enableWorkingVolume !== false;
+      enableWT = res.enableWorkingTime === true;
+      enableWV = res.enableWorkingVolume === true;
       targetWT = (res.customWorkingTime !== undefined && res.customWorkingTime !== "") ? String(res.customWorkingTime).trim() : "8.00h";
       targetWV = (res.customWorkingVolume !== undefined && res.customWorkingVolume !== "") ? String(res.customWorkingVolume).trim() : "1000";
       applyAuditDataOverride();
