@@ -81,7 +81,8 @@
         "grid_tool.js",
         "style_injector.js",
         "digital_clock.js",
-        "redline_alert.js"
+        "redline_alert.js",
+        "audit_uid.js"
       ],
       "run_at": "document_idle"
     },
@@ -94,6 +95,15 @@
       ],
       "js": [
         "persistent_timer.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://web.whatsapp.com/*"
+      ],
+      "js": [
+        "whatsapp_uid.js"
       ],
       "run_at": "document_idle"
     }
