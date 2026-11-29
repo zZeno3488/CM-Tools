@@ -82,7 +82,8 @@
         "style_injector.js",
         "digital_clock.js",
         "redline_alert.js",
-        "audit_uid.js"
+        "audit_uid.js",
+        "audit_data_override.js"
       ],
       "run_at": "document_idle"
     },
