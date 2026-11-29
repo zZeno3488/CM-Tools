@@ -3,7 +3,7 @@ document.addEventListener('DOMContentLoaded', () => {
         'enablePendingWidget', 'enableLargeAlert', 'enableRedlineAlert', 'enableAutoMute', 
         'enableReminder', 'enableTimer', 'enableCaseSound', 'enableTracker', 
         'enableShortcuts', 'lockIgnore', 'lockPunish', 'lockTiered', 'lockShield', 
-        'enableTag', 'enableGridTool', 'enableCustomStyle', 'enableClock', 'use24HourClock', 'enableWaUid', 'enableAuditDataOverride'
+        'enableTag', 'enableGridTool', 'enableCustomStyle', 'enableClock', 'use24HourClock', 'enableWaUid', 'enableWorkingTime', 'enableWorkingVolume'
     ];
 
     const defaultKeys = {
@@ -148,7 +148,7 @@ document.addEventListener('DOMContentLoaded', () => {
         toggleIds.forEach(id => {
             const el = document.getElementById(id);
             if (el) {
-                if (['enableGridTool', 'enableCustomStyle', 'enableClock', 'use24HourClock', 'enableAuditDataOverride'].includes(id)) {
+                if (['enableGridTool', 'enableCustomStyle', 'enableClock', 'use24HourClock].includes(id)) {
                     el.checked = result[id] === true; 
                 } else {
                     el.checked = result[id] !== false; 
@@ -309,28 +309,21 @@ document.addEventListener('DOMContentLoaded', () => {
             });
         }
 
-        const auditOverrideBox = document.getElementById('auditOverrideConfigBox');
-        const auditOverrideToggle = document.getElementById('enableAuditDataOverride');
-        if (auditOverrideBox && auditOverrideToggle) {
-            auditOverrideBox.style.display = auditOverrideToggle.checked ? 'flex' : 'none';
-            auditOverrideToggle.addEventListener('change', (e) => {
-                auditOverrideBox.style.display = e.target.checked ? 'flex' : 'none';
-            });
-        }
-
         const workingTimeInput = document.getElementById('customWorkingTime');
         if (workingTimeInput) {
-            workingTimeInput.value = result.customWorkingTime !== undefined ? result.customWorkingTime : '';
+            workingTimeInput.value = result.customWorkingTime !== undefined ? result.customWorkingTime : '8.00h';
             workingTimeInput.addEventListener('input', (e) => {
-                chrome.storage.local.set({ customWorkingTime: e.target.value.trim() });
+                const newVal = e.target.value.trim() || '8.00h';
+                chrome.storage.local.set({ customWorkingTime: newVal });
             });
         }
 
         const workingVolumeInput = document.getElementById('customWorkingVolume');
         if (workingVolumeInput) {
-            workingVolumeInput.value = result.customWorkingVolume !== undefined ? result.customWorkingVolume : '';
+            workingVolumeInput.value = result.customWorkingVolume !== undefined ? result.customWorkingVolume : '1000';
             workingVolumeInput.addEventListener('input', (e) => {
-                chrome.storage.local.set({ customWorkingVolume: e.target.value.trim() });
+                const newVal = e.target.value.trim() || '1000';
+                chrome.storage.local.set({ customWorkingVolume: newVal });
             });
         }
 
