@@ -3,7 +3,7 @@ document.addEventListener('DOMContentLoaded', () => {
         'enablePendingWidget', 'enableLargeAlert', 'enableRedlineAlert', 'enableAutoMute', 
         'enableReminder', 'enableTimer', 'enableCaseSound', 'enableTracker', 
         'enableShortcuts', 'lockIgnore', 'lockPunish', 'lockTiered', 'lockShield', 
-        'enableTag', 'enableGridTool', 'enableCustomStyle', 'enableClock', 'use24HourClock'
+        'enableTag', 'enableGridTool', 'enableCustomStyle', 'enableClock', 'use24HourClock', 'enableWaUid'
     ];
 
     const defaultKeys = {
