@@ -10,12 +10,12 @@
  │         ───────         │
  │                         │
  ╰─────────────────────────╯
-      CM TOOLS v2.7.0
+      CM TOOLS v2.8.0
 ```
 
-# CM Tools Core v2.7.0 (Unified Edition)
+# CM Tools Core v2.8.0 (Unified Edition)
 
-**CM Tools** is an all-in-one auditing productivity and safety suite designed for the **Global OSS** platform. Version `2.7.0` merges the official `global-oss` metrics/watermark extension directly into the CM Tools core—allowing you to run a single unified extension with customizable keyboard shortcuts, button lockouts, audio notifications, real-time shift stats, and a built-in Stylus CSS engine.
+**CM Tools** is an all-in-one auditing productivity and safety suite designed for the **Global OSS** platform. Version `2.8.0` merges the official `global-oss` metrics/watermark extension directly into the CM Tools core—allowing you to run a single unified extension with customizable keyboard shortcuts, button lockouts, audio notifications, real-time shift stats, and a built-in Stylus CSS engine.
 
 ---
 
@@ -31,7 +31,7 @@
 
 ---
 
-## ✨ What's New in v2.7.0
+## ✨ What's New in v2.8.0
 
 * **🔗 Unified Global OSS Core:** Built-in platform metrics, media watermarking, DevTools bridge, and download-blocking rules—no need to run two separate extensions.
 * **🔔 Case Arrival Sound Synthesizer:** Zero-lag Web Audio API notification that chimes the exact moment a live case lands on your screen. Includes 4 selectable sound profiles (*Crisp Chime*, *Bright Bell*, *Double Beep*, *Arcade Coin*), a live **Test** button, and a **10%–100% Volume Slider**.
