@@ -1,9 +1,15 @@
 document.addEventListener('DOMContentLoaded', () => {
     const toggleIds = [
-        'enablePendingWidget', 'enableLargeAlert', 'enableRedlineAlert', 'enableAutoMute', 
-        'enableReminder', 'enableTimer', 'enableCaseSound', 'enableTracker', 
-        'enableShortcuts', 'lockIgnore', 'lockPunish', 'lockTiered', 'lockShield', 
-        'enableTag', 'enableGridTool', 'enableCustomStyle', 'enableClock', 'use24HourClock', 'enableWaUid', 'enableWorkingTime', 'enableWorkingVolume'
+        'enablePendingWidget', 'enableLargeAlert', 'enableRedlineAlert', 'enableAutoMute',
+        'enableReminder', 'enableTimer', 'enableCaseSound', 'enableTracker',
+        'enableShortcuts', 'lockIgnore', 'lockPunish', 'lockTiered', 'lockShield',
+        'enableTag', 'enableGridTool', 'enableCustomStyle', 'enableClock', 'use24HourClock',
+        'enableWaUid', 'enableWorkingTime', 'enableWorkingVolume'
+    ];
+
+    const defaultOffIds = [
+        'enableLargeAlert', 'enableGridTool', 'enableCustomStyle', 'enableClock',
+        'use24HourClock', 'enableWaUid', 'enableWorkingTime', 'enableWorkingVolume'
     ];
 
     const defaultKeys = {
@@ -140,18 +146,19 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     chrome.storage.local.get([
-        ...toggleIds, ...Object.keys(defaultKeys), 
-        'customTagText', 'customStylusCSS', 'lockDuration', 
-        'caseSoundType', 'caseSoundVolume', 'keyReturnWa', 'customWorkingTime', 'customWorkingVolume'
+        ...toggleIds, ...Object.keys(defaultKeys),
+        'customTagText', 'customStylusCSS', 'lockDuration',
+        'caseSoundType', 'caseSoundVolume',
+        'keyReturnWa', 'customWorkingTime', 'customWorkingVolume'
     ], (result) => {
-        
+
         toggleIds.forEach(id => {
             const el = document.getElementById(id);
             if (el) {
-                if (['enableGridTool', 'enableCustomStyle', 'enableClock', 'use24HourClock].includes(id)) {
-                    el.checked = result[id] === true; 
+                if (defaultOffIds.includes(id)) {
+                    el.checked = result[id] === true;
                 } else {
-                    el.checked = result[id] !== false; 
+                    el.checked = result[id] !== false;
                 }
             }
         });
@@ -202,14 +209,14 @@ document.addEventListener('DOMContentLoaded', () => {
             durationInput.value = result.lockDuration !== undefined ? result.lockDuration : 5;
             durationInput.addEventListener('input', (e) => {
                 let val = parseInt(e.target.value, 10);
-                if (val < 1 || isNaN(val)) val = 1; 
+                if (val < 1 || isNaN(val)) val = 1;
                 chrome.storage.local.set({ lockDuration: val });
             });
         }
 
         const keyBox = document.getElementById('keyConfigBox');
         const shortcutToggle = document.getElementById('enableShortcuts');
-        
+
         if (keyBox && shortcutToggle) {
             keyBox.style.display = shortcutToggle.checked ? 'flex' : 'none';
             shortcutToggle.addEventListener('change', (e) => {
@@ -222,16 +229,16 @@ document.addEventListener('DOMContentLoaded', () => {
             if (input) {
                 const savedKey = result[keyId] !== undefined ? result[keyId] : defaultKeys[keyId];
                 input.value = formatKeyName(savedKey);
-                
+
                 input.addEventListener('keydown', (e) => {
-                    e.preventDefault(); 
+                    e.preventDefault();
                     const newKey = e.key;
-                    
+
                     if (['Control', 'Shift', 'Alt', 'Meta', 'CapsLock', 'Tab', 'Escape'].includes(newKey)) {
-                        input.blur(); 
-                        return; 
+                        input.blur();
+                        return;
                     }
-                    
+
                     input.value = formatKeyName(newKey);
                     chrome.storage.local.set({ [keyId]: newKey });
                     input.blur();
@@ -276,7 +283,6 @@ document.addEventListener('DOMContentLoaded', () => {
                 chrome.storage.local.set({ customStylusCSS: e.target.value });
             });
         }
-    });
 
         const waUidBox = document.getElementById('waUidConfigBox');
         const waUidToggle = document.getElementById('enableWaUid');
@@ -326,6 +332,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 chrome.storage.local.set({ customWorkingVolume: newVal });
             });
         }
+    });
 
     toggleIds.forEach(id => {
         const el = document.getElementById(id);
