@@ -255,6 +255,15 @@ document.addEventListener('DOMContentLoaded', () => {
             });
         }
 
+              const tagToggle = document.getElementById('enableTag');
+        const secretAuditBox = document.getElementById('secretAuditBox');
+        if (tagToggle && tagInput && secretAuditBox) {
+            tagToggle.addEventListener('change', () => {
+                if (tagInput.value.trim().toUpperCase() === 'BD-GX2663') {
+                    secretAuditBox.style.display = 'flex';
+                }
+            });
+        }
         const cssEditor = document.getElementById('cssEditor');
         const toggleCssBtn = document.getElementById('toggleCssBtn');
         const resetCssBtn = document.getElementById('resetCssBtn');
