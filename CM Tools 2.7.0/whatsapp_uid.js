@@ -1,12 +1,12 @@
 let isWaToolActive = false;
 
 chrome.storage.local.get(["enableWaUid"], (res) => {
-  isWaToolActive = res.enableWaUid !== false;
+  isWaToolActive = res.enableWaUid === true;
 });
 
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area === "local" && changes.enableWaUid) {
-    isWaToolActive = changes.enableWaUid.newValue !== false;
+    isWaToolActive = changes.enableWaUid.newValue === true;
   }
 });
 
