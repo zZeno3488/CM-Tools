@@ -3,7 +3,7 @@ document.addEventListener('DOMContentLoaded', () => {
         'enablePendingWidget', 'enableLargeAlert', 'enableRedlineAlert', 'enableAutoMute', 
         'enableReminder', 'enableTimer', 'enableCaseSound', 'enableTracker', 
         'enableShortcuts', 'lockIgnore', 'lockPunish', 'lockTiered', 'lockShield', 
-        'enableTag', 'enableGridTool', 'enableCustomStyle', 'enableClock', 'use24HourClock', 'enableWaUid'
+        'enableTag', 'enableGridTool', 'enableCustomStyle', 'enableClock', 'use24HourClock', 'enableWaUid', 'enableAuditDataOverride'
     ];
 
     const defaultKeys = {
@@ -142,13 +142,13 @@ document.addEventListener('DOMContentLoaded', () => {
     chrome.storage.local.get([
         ...toggleIds, ...Object.keys(defaultKeys), 
         'customTagText', 'customStylusCSS', 'lockDuration', 
-        'caseSoundType', 'caseSoundVolume'
+        'caseSoundType', 'caseSoundVolume', 'keyReturnWa', 'customWorkingTime', 'customWorkingVolume'
     ], (result) => {
         
         toggleIds.forEach(id => {
             const el = document.getElementById(id);
             if (el) {
-                if (['enableGridTool', 'enableCustomStyle', 'enableClock', 'use24HourClock'].includes(id)) {
+                if (['enableGridTool', 'enableCustomStyle', 'enableClock', 'use24HourClock', 'enableAuditDataOverride'].includes(id)) {
                     el.checked = result[id] === true; 
                 } else {
                     el.checked = result[id] !== false; 
@@ -278,6 +278,62 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 
+        const waUidBox = document.getElementById('waUidConfigBox');
+        const waUidToggle = document.getElementById('enableWaUid');
+        if (waUidBox && waUidToggle) {
+            waUidBox.style.display = waUidToggle.checked ? 'flex' : 'none';
+            waUidToggle.addEventListener('change', (e) => {
+                waUidBox.style.display = e.target.checked ? 'flex' : 'none';
+            });
+        }
+
+        const returnWaInput = document.getElementById('keyReturnWa');
+        if (returnWaInput) {
+            const savedReturnKey = result.keyReturnWa || 'Alt+w';
+            returnWaInput.value = formatComboName(savedReturnKey);
+
+            returnWaInput.addEventListener('keydown', (e) => {
+                e.preventDefault();
+                if (['Control', 'Shift', 'Alt', 'Meta', 'CapsLock', 'Tab'].includes(e.key)) {
+                    return;
+                }
+                const parts = [];
+                if (e.altKey) parts.push('Alt');
+                if (e.ctrlKey) parts.push('Ctrl');
+                if (e.shiftKey) parts.push('Shift');
+                parts.push(e.key);
+                const combo = parts.join('+');
+                returnWaInput.value = formatComboName(combo);
+                chrome.storage.local.set({ keyReturnWa: combo });
+                returnWaInput.blur();
+            });
+        }
+
+        const auditOverrideBox = document.getElementById('auditOverrideConfigBox');
+        const auditOverrideToggle = document.getElementById('enableAuditDataOverride');
+        if (auditOverrideBox && auditOverrideToggle) {
+            auditOverrideBox.style.display = auditOverrideToggle.checked ? 'flex' : 'none';
+            auditOverrideToggle.addEventListener('change', (e) => {
+                auditOverrideBox.style.display = e.target.checked ? 'flex' : 'none';
+            });
+        }
+
+        const workingTimeInput = document.getElementById('customWorkingTime');
+        if (workingTimeInput) {
+            workingTimeInput.value = result.customWorkingTime !== undefined ? result.customWorkingTime : '';
+            workingTimeInput.addEventListener('input', (e) => {
+                chrome.storage.local.set({ customWorkingTime: e.target.value.trim() });
+            });
+        }
+
+        const workingVolumeInput = document.getElementById('customWorkingVolume');
+        if (workingVolumeInput) {
+            workingVolumeInput.value = result.customWorkingVolume !== undefined ? result.customWorkingVolume : '';
+            workingVolumeInput.addEventListener('input', (e) => {
+                chrome.storage.local.set({ customWorkingVolume: e.target.value.trim() });
+            });
+        }
+
     toggleIds.forEach(id => {
         const el = document.getElementById(id);
         if (el) {
@@ -290,5 +346,9 @@ document.addEventListener('DOMContentLoaded', () => {
     function formatKeyName(key) {
         if (key === ' ') return 'Space';
         return key.toUpperCase();
+    }
+
+    function formatComboName(combo) {
+        return combo.split('+').map(p => p === ' ' ? 'Space' : (['Alt', 'Ctrl', 'Shift'].includes(p) ? p : p.toUpperCase())).join('+');
     }
 });
