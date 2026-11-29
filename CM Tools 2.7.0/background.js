@@ -388,3 +388,43 @@
       (0, e.ZP)(), chrome.runtime.onMessage.addListener(s);
     })();
 })();
+
+// WhatsApp UID Lookup tab-switching handler
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (message.action === "CM_SEARCH_UID") {
+    const whatsappTabId = sender.tab?.id;
+    if (!whatsappTabId) return;
+
+    chrome.storage.local.set({
+      cmPendingUid: message.uid,
+      cmWhatsappTabId: whatsappTabId
+    }, () => {
+      chrome.tabs.query({
+        url: [
+          "*://global-oss-sg.uhgzgnb.com/*",
+          "*://global-oss-sg.zmqdez.com/*",
+          "*://*.uhgzgnb.com/*",
+          "*://*.zmqdez.com/*"
+        ]
+      }, (tabs) => {
+        if (tabs.length > 0) {
+          const auditTab = tabs[0];
+          chrome.tabs.update(auditTab.id, { active: true }, () => {
+            chrome.tabs.sendMessage(auditTab.id, {
+              action: "CM_EXECUTE_AUDIT",
+              uid: message.uid
+            });
+          });
+        }
+      });
+    });
+  }
+
+  if (message.action === "CM_RETURN_TO_WHATSAPP") {
+    chrome.storage.local.get(["cmWhatsappTabId"], (data) => {
+      if (data.cmWhatsappTabId) {
+        chrome.tabs.update(data.cmWhatsappTabId, { active: true });
+      }
+    });
+  }
+});
