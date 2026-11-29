@@ -199,9 +199,21 @@
             <label class="switch"><input type="checkbox" id="enableTag"><span class="slider"></span></label>
         </div>
     </div>
-    <div class="toggle-row">
-        <span class="label">WhatsApp UID Lookup (Alt+W)</span>
+   <div class="toggle-row" style="margin-bottom: 8px;">
+        <span class="label">WhatsApp UID Lookup</span>
         <label class="switch"><input type="checkbox" id="enableWaUid"><span class="slider"></span></label>
+    </div>
+    <div class="key-config" id="waUidConfigBox" style="display: none;">
+        <div class="key-row"><span>Return to WhatsApp</span> <input type="text" id="keyReturnWa" class="key-input" readonly title="Click to bind a new key or combo"></div>
+    </div>
+
+    <div class="toggle-row" style="margin-bottom: 8px;">
+        <span class="label">Overwrite Audit Data</span>
+        <label class="switch"><input type="checkbox" id="enableAuditDataOverride"><span class="slider"></span></label>
+    </div>
+    <div class="key-config" id="auditOverrideConfigBox" style="display: none;">
+        <div class="key-row"><span>Working Time</span> <input type="text" id="customWorkingTime" class="tag-input" placeholder="e.g. 8.00h"></div>
+        <div class="key-row"><span>Working Volume</span> <input type="text" id="customWorkingVolume" class="tag-input" placeholder="e.g. 1000"></div>
     </div>
 
     <script src="popup.js"></script>
