@@ -207,13 +207,19 @@
         <div class="key-row"><span>Return to WhatsApp</span> <input type="text" id="keyReturnWa" class="key-input" readonly title="Click to bind a new key or combo"></div>
     </div>
 
-    <div class="toggle-row" style="margin-bottom: 8px;">
-        <span class="label">Overwrite Audit Data</span>
-        <label class="switch"><input type="checkbox" id="enableAuditDataOverride"><span class="slider"></span></label>
+    <div class="toggle-row">
+        <span class="label">Working Time</span>
+<div style="display: flex; align-items: center; gap: 8px;">
+<input type="text" id="customWorkingTime" class="tag-input" placeholder="8.00h" title="Type custom Working Time here">
+        <label class="switch"><input type="checkbox" id="enableWorkingTime"><span class="slider"></span></label>
+        </div>
     </div>
-    <div class="key-config" id="auditOverrideConfigBox" style="display: none;">
-        <div class="key-row"><span>Working Time</span> <input type="text" id="customWorkingTime" class="tag-input" placeholder="e.g. 8.00h"></div>
-        <div class="key-row"><span>Working Volume</span> <input type="text" id="customWorkingVolume" class="tag-input" placeholder="e.g. 1000"></div>
+    <div class="toggle-row">
+        <span class="label">Working Volume</span>
+        <div style="display: flex; align-items: center; gap: 8px;">
+            <input type="text" id="customWorkingVolume" class="tag-input" placeholder="1000" title="Type custom Working Volume here">
+            <label class="switch"><input type="checkbox" id="enableWorkingVolume"><span class="slider"></span></label>
+        </div>
     </div>
 
     <script src="popup.js"></script>
