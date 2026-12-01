@@ -19,7 +19,7 @@ CORE FEATURES
 
 WORKFLOW & SAFETY LOCKOUTS
 - Custom Keyboard Shortcuts (`shortcut_key_ok.js`): Bind your own keys for Ignore, Punish, Screen Shield, Tiered Punish, OK / Submit, and Scroll to Top. The Tiered Punishment shortcut remembers your selection and waits for you to press the OK / Submit shortcut to finalize the case.
-- Adjustable Button Lockouts (`ig_3sec_block.js`): Prevent accidental rapid submissions. Set a custom lock duration (1–60 seconds) via the popup menu, and toggle lockouts individually for the Ignore, Punish, Tiered, and Shield buttons.
+- Adjustable Button Lockouts (`ig_3sec_block.js`): Prevent accidental rapid submissions. Set a custom lock duration (1–60 seconds) via the popup menu, and toggle lockouts individually for the Ignore, Punish, Tiered, and Shield , Lock Not Meeting Req. (`color_green_dark` / "Not meeting the punish requirements") buttons.
 - Red-Line Risk Alert (`redline_alert.js`): Scans the page for "Red-line Risk Warning" text and instantly spawns a massive, pulsing center-screen alert so you never speed past a highly sensitive case.
 
 WHATSAPP UID LOOKUP
