@@ -2,7 +2,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const toggleIds = [
         'enablePendingWidget', 'enableLargeAlert', 'enableRedlineAlert', 'enableAutoMute',
         'enableReminder', 'enableTimer', 'enableCaseSound', 'enableTracker',
-        'enableShortcuts', 'lockIgnore', 'lockPunish', 'lockTiered', 'lockShield',
+        'enableShortcuts', 'lockIgnore', 'lockPunish', 'lockTiered', 'lockShield', 'lockNotMeeting',
         'enableTag', 'enableGridTool', 'enableCustomStyle', 'enableClock', 'use24HourClock',
         'enableWaUid', 'enableWorkingTime', 'enableWorkingVolume'
     ];
