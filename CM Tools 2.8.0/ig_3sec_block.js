@@ -5,7 +5,8 @@
         "Ignore": true,
         "Punish": true,
         "Tiered Punishment": true,
-        "Screen Shield": true
+        "Screen Shield": true,
+        "Not meeting the punish requirements": true
     };
     
     // Store the live duration globally, default to 5000ms
@@ -16,11 +17,13 @@
         lockPunish: true,
         lockTiered: true,
         lockShield: true,
+        lockNotMeeting: true,
         lockDuration: 5
     }, (res) => {
         lockConfig["Ignore"] = res.lockIgnore;
         lockConfig["Punish"] = res.lockPunish;
         lockConfig["Tiered Punishment"] = res.lockTiered;
+                lockConfig["Not meeting the punish requirements"] = res.lockNotMeeting !== false;
         lockConfig["Screen Shield"] = res.lockShield;
         
         currentLockDuration = (res.lockDuration || 5) * 1000;
@@ -32,14 +35,16 @@
         if (changes.lockPunish) lockConfig["Punish"] = changes.lockPunish.newValue;
         if (changes.lockTiered) lockConfig["Tiered Punishment"] = changes.lockTiered.newValue;
         if (changes.lockShield) lockConfig["Screen Shield"] = changes.lockShield.newValue;
+                if (changes.lockNotMeeting) lockConfig["Not meeting the punish requirements"] = changes.lockNotMeeting.newValue !== false;
         
         if (changes.lockDuration) currentLockDuration = (changes.lockDuration.newValue || 5) * 1000;
     });
 
     const TARGET_SELECTOR = '.cv-bigo-figure:not(.gray)';
-    const buttonsToLock = ["Ignore", "Punish", "Tiered Punishment", "Screen Shield"];
+    const buttonsToLock = ["Ignore", "Punish", "Tiered Punishment", "Screen Shield", "Not meeting the punish requirements"];
 
     function getButtonByText(text) {
+        if (text === "Not meeting the punish requirements") { return Array.from(document.querySelectorAll("button")).find(b => b.classList.contains('color_green_dark') || (b.innerText && b.innerText.trim().toLowerCase().includes('not meeting the punish requirements'))); }
         return Array.from(document.querySelectorAll("button"))
             .find(b => b.innerText && b.innerText.trim().toLowerCase() === text.toLowerCase());
     }
