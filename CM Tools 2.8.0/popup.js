@@ -147,7 +147,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     chrome.storage.local.get([
         ...toggleIds, ...Object.keys(defaultKeys),
-        'customTagText', 'customStylusCSS', 'lockDuration',
+        'customTagText', 'customStylusCSS', 'lockDuration', 'stylusStudioSettings',
         'caseSoundType', 'caseSoundVolume',
         'keyReturnWa', 'customWorkingTime', 'customWorkingVolume'
     ], (result) => {
@@ -291,6 +291,86 @@ document.addEventListener('DOMContentLoaded', () => {
             cssEditor.addEventListener('input', (e) => {
                 chrome.storage.local.set({ customStylusCSS: e.target.value });
             });
+
+        const stylusStudioPanel = document.getElementById('stylusStudioPanel');
+        const studioPreviewTag = document.getElementById('studioPreviewTag');
+        const defaultStylusSettings = {
+            bgColor: '#2e343d', textColor: '#00e5ff', borderColor: '#00e5ff', glowColor: '#00e5ff',
+            fontSize: 13, borderRadius: 6, borderWidth: 1.5, paddingX: 10, glowIntensity: 6, opacity: 1
+        };
+        const studioInputs = {
+            bgColor: document.getElementById('stylusBgColor'),
+            textColor: document.getElementById('stylusTextColor'),
+            borderColor: document.getElementById('stylusBorderColor'),
+            glowColor: document.getElementById('stylusGlowColor'),
+            fontSize: document.getElementById('stylusFontSize'),
+            borderRadius: document.getElementById('stylusBorderRadius'),
+            borderWidth: document.getElementById('stylusBorderWidth'),
+            paddingX: document.getElementById('stylusPaddingX'),
+            glowIntensity: document.getElementById('stylusGlowIntensity'),
+            opacity: document.getElementById('stylusOpacity')
+        };
+        const applyStudioUI = (s) => {
+            if (studioInputs.bgColor) studioInputs.bgColor.value = s.bgColor;
+            if (studioInputs.textColor) studioInputs.textColor.value = s.textColor;
+            if (studioInputs.borderColor) studioInputs.borderColor.value = s.borderColor;
+            if (studioInputs.glowColor) studioInputs.glowColor.value = s.glowColor;
+            if (studioInputs.fontSize) { studioInputs.fontSize.value = s.fontSize; const v = document.getElementById('stylusFontSizeVal'); if (v) v.textContent = s.fontSize + 'px'; }
+            if (studioInputs.borderRadius) { studioInputs.borderRadius.value = s.borderRadius; const v = document.getElementById('stylusBorderRadiusVal'); if (v) v.textContent = s.borderRadius + 'px'; }
+            if (studioInputs.borderWidth) { studioInputs.borderWidth.value = s.borderWidth; const v = document.getElementById('stylusBorderWidthVal'); if (v) v.textContent = s.borderWidth + 'px'; }
+            if (studioInputs.paddingX) { studioInputs.paddingX.value = s.paddingX; const v = document.getElementById('stylusPaddingXVal'); if (v) v.textContent = s.paddingX + 'px'; }
+            if (studioInputs.glowIntensity) { studioInputs.glowIntensity.value = s.glowIntensity; const v = document.getElementById('stylusGlowIntensityVal'); if (v) v.textContent = s.glowIntensity + 'px'; }
+            if (studioInputs.opacity) { studioInputs.opacity.value = s.opacity; const v = document.getElementById('stylusOpacityVal'); if (v) v.textContent = Math.round(s.opacity * 100) + '%'; }
+            if (studioPreviewTag) {
+                studioPreviewTag.style.backgroundColor = s.bgColor;
+                studioPreviewTag.style.color = s.textColor;
+                studioPreviewTag.style.border = s.borderWidth + 'px solid ' + s.borderColor;
+                studioPreviewTag.style.borderRadius = s.borderRadius + 'px';
+                studioPreviewTag.style.fontSize = s.fontSize + 'px';
+                studioPreviewTag.style.padding = '2px ' + s.paddingX + 'px';
+                studioPreviewTag.style.boxShadow = s.glowIntensity > 0 ? '0 0 ' + s.glowIntensity + 'px ' + s.glowColor : 'none';
+                studioPreviewTag.style.opacity = s.opacity;
+            }
+        };
+        const generateStudioCSS = (s) => {
+            const shadow = s.glowIntensity > 0 ? '0 0 ' + s.glowIntensity + 'px ' + s.glowColor : 'none';
+            return '.tag-label, .tag-label.BD-GX3488 {\n  background-color: ' + s.bgColor + ' !important;\n  color: ' + s.textColor + ' !important;\n  border: ' + s.borderWidth + 'px solid ' + s.borderColor + ' !important;\n  border-radius: ' + s.borderRadius + 'px !important;\n  font-size: ' + s.fontSize + 'px !important;\n  padding: 2px ' + s.paddingX + 'px !important;\n  box-shadow: ' + shadow + ' !important;\n  opacity: ' + s.opacity + ' !important;\n}';
+        };
+        const savedStudio = Object.assign({}, defaultStylusSettings, result.stylusStudioSettings || {});
+        applyStudioUI(savedStudio);
+        Object.values(studioInputs).forEach((el) => {
+            if (!el) return;
+            el.addEventListener('input', () => {
+                const current = {
+                    bgColor: studioInputs.bgColor.value,
+                    textColor: studioInputs.textColor.value,
+                    borderColor: studioInputs.borderColor.value,
+                    glowColor: studioInputs.glowColor.value,
+                    fontSize: Number(studioInputs.fontSize.value),
+                    borderRadius: Number(studioInputs.borderRadius.value),
+                    borderWidth: Number(studioInputs.borderWidth.value),
+                    paddingX: Number(studioInputs.paddingX.value),
+                    glowIntensity: Number(studioInputs.glowIntensity.value),
+                    opacity: Number(studioInputs.opacity.value)
+                };
+                applyStudioUI(current);
+                const generatedCSS = generateStudioCSS(current);
+                cssEditor.value = generatedCSS;
+                chrome.storage.local.set({ customStylusCSS: generatedCSS, stylusStudioSettings: current });
+            });
+        });
+        if (stylusStudioPanel) {
+            toggleCssBtn.addEventListener('click', () => {
+                stylusStudioPanel.style.display = cssEditor.style.display === 'block' ? 'flex' : 'none';
+            });
+            if (resetCssBtn) {
+                resetCssBtn.addEventListener('click', () => {
+                    applyStudioUI(defaultStylusSettings);
+                    stylusStudioPanel.style.display = 'flex';
+                    chrome.storage.local.set({ stylusStudioSettings: defaultStylusSettings });
+                });
+            }
+        }
         }
 
         const waUidBox = document.getElementById('waUidConfigBox');
