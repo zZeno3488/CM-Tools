@@ -4,12 +4,12 @@ document.addEventListener('DOMContentLoaded', () => {
         'enableReminder', 'enableTimer', 'enableCaseSound', 'enableTracker',
         'enableShortcuts', 'lockIgnore', 'lockPunish', 'lockTiered', 'lockShield', 'lockNotMeeting',
         'enableTag', 'enableGridTool', 'enableCustomStyle', 'enableClock', 'use24HourClock',
-        'enableWaUid', 'enableWorkingTime', 'enableWorkingVolume'
+        'enableWaUid', 'enableWorkingTime', 'enableWorkingVolume', 'measurementToolEnabled'
     ];
 
     const defaultOffIds = [
         'enableLargeAlert', 'enableGridTool', 'enableCustomStyle', 'enableClock',
-        'use24HourClock', 'enableWaUid', 'enableWorkingTime', 'enableWorkingVolume'
+        'use24HourClock', 'enableWaUid', 'enableWorkingTime', 'enableWorkingVolume', 'measurementToolEnabled'
     ];
 
     const defaultKeys = {
@@ -349,6 +349,13 @@ document.addEventListener('DOMContentLoaded', () => {
             el.addEventListener('change', (e) => {
                 chrome.storage.local.set({ [id]: e.target.checked });
             });
+        }
+    });
+
+    chrome.storage.onChanged.addListener((changes, area) => {
+        if (area === 'local' && changes.measurementToolEnabled) {
+            const el = document.getElementById('measurementToolEnabled');
+            if (el) el.checked = changes.measurementToolEnabled.newValue === true;
         }
     });
 
