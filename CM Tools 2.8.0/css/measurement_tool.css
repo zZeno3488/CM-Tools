@@ -1,0 +1,189 @@
+/* ==========================================================================
+   CM Tools 2.8.0 - Measurement Tool Overlay Styles
+   Aesthetic: Original CM Tools Dark Slate (#191c20 / #0d1b2a) & Electric Cyan (#2CBFFF)
+   ========================================================================== */
+
+.cm-measure-host {
+  position: relative !important;
+}
+
+.cm-measure-canvas {
+  position: absolute !important;
+  top: 0 !important;
+  left: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  z-index: 9990 !important;
+  cursor: crosshair !important;
+  pointer-events: auto !important;
+  user-select: none !important;
+}
+
+.cm-measure-badge-layer {
+  position: absolute !important;
+  top: 0 !important;
+  left: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  z-index: 9991 !important;
+  pointer-events: none !important;
+  overflow: hidden !important;
+}
+
+.cm-fraction-badge {
+  position: absolute !important;
+  right: 10px !important;
+  transform: translateY(-50%) !important;
+  background-color: rgba(13, 27, 42, 0.92) !important;
+  color: #2CBFFF !important;
+  border: 1px solid #2CBFFF !important;
+  border-radius: 5px !important;
+  padding: 2px 8px !important;
+  font-family: "Consolas", "Monaco", monospace !important;
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  line-height: 1.3 !important;
+  box-shadow: 0 0 10px rgba(44, 191, 255, 0.45) !important;
+  white-space: nowrap !important;
+  pointer-events: none !important;
+}
+
+.cm-measure-card {
+  position: fixed !important;
+  background-color: rgba(25, 28, 32, 0.94) !important;
+  color: #e2e8f0 !important;
+  border: 1px solid #2CBFFF !important;
+  border-radius: 8px !important;
+  padding: 12px 14px !important;
+  font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif !important;
+  font-size: 12px !important;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.65), 0 0 12px rgba(44, 191, 255, 0.35) !important;
+  z-index: 10000 !important;
+  backdrop-filter: blur(6px) !important;
+  user-select: none !important;
+}
+
+#cm-measure-control-panel {
+  top: 16px !important;
+  right: 16px !important;
+  width: 245px !important;
+}
+
+#cm-measure-telemetry-card {
+  bottom: 16px !important;
+  left: 16px !important;
+  min-width: 255px !important;
+}
+
+.cm-measure-header {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  font-weight: 700 !important;
+  font-size: 13px !important;
+  color: #00e5ff !important;
+  border-bottom: 1px solid rgba(44, 191, 255, 0.28) !important;
+  padding-bottom: 7px !important;
+  margin-bottom: 9px !important;
+  letter-spacing: 0.4px !important;
+}
+
+.cm-measure-target-tag {
+  font-size: 10px !important;
+  font-weight: 700 !important;
+  background: rgba(44, 191, 255, 0.14) !important;
+  color: #2CBFFF !important;
+  padding: 2px 6px !important;
+  border-radius: 4px !important;
+  border: 1px solid rgba(44, 191, 255, 0.45) !important;
+}
+
+.cm-measure-btn-group {
+  display: flex !important;
+  gap: 6px !important;
+  margin-bottom: 9px !important;
+}
+
+.cm-measure-btn {
+  flex: 1 !important;
+  background-color: #0d1b2a !important;
+  color: #2CBFFF !important;
+  border: 1px solid #2CBFFF !important;
+  border-radius: 5px !important;
+  padding: 5px 6px !important;
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  cursor: pointer !important;
+  transition: all 0.18s ease !important;
+  text-align: center !important;
+}
+
+.cm-measure-btn:hover {
+  background-color: rgba(44, 191, 255, 0.2) !important;
+  box-shadow: 0 0 8px rgba(44, 191, 255, 0.4) !important;
+}
+
+.cm-measure-btn.active {
+  background-color: #2CBFFF !important;
+  color: #0d1b2a !important;
+  box-shadow: 0 0 10px rgba(44, 191, 255, 0.65) !important;
+}
+
+.cm-measure-legend {
+  display: grid !important;
+  grid-template-columns: auto 1fr !important;
+  gap: 4px 10px !important;
+  font-size: 11px !important;
+  color: #94a3b8 !important;
+  border-top: 1px solid rgba(255, 255, 255, 0.1) !important;
+  padding-top: 7px !important;
+}
+
+.cm-kbd {
+  display: inline-block !important;
+  background-color: #0d1b2a !important;
+  color: #2CBFFF !important;
+  border: 1px solid rgba(44, 191, 255, 0.6) !important;
+  border-radius: 4px !important;
+  padding: 1px 6px !important;
+  font-family: "Consolas", monospace !important;
+  font-size: 10px !important;
+  font-weight: 700 !important;
+  text-align: center !important;
+}
+
+.cm-telemetry-row {
+  display: flex !important;
+  justify-content: space-between !important;
+  align-items: center !important;
+  margin-bottom: 5px !important;
+  font-size: 11.5px !important;
+}
+
+.cm-telemetry-label {
+  font-weight: 600 !important;
+  color: #94a3b8 !important;
+}
+
+.cm-telemetry-value {
+  font-family: "Consolas", "Monaco", monospace !important;
+  font-weight: 700 !important;
+  color: #f8fafc !important;
+}
+
+.cm-telemetry-ratio {
+  margin-top: 7px !important;
+  padding-top: 7px !important;
+  border-top: 1px solid rgba(44, 191, 255, 0.28) !important;
+  display: flex !important;
+  justify-content: space-between !important;
+  align-items: baseline !important;
+}
+
+.cm-telemetry-ratio-val {
+  font-family: "Consolas", "Monaco", monospace !important;
+  font-size: 16px !important;
+  font-weight: 800 !important;
+  color: #00e5ff !important;
+  text-shadow: 0 0 8px rgba(0, 229, 255, 0.45) !important;
+}
