@@ -72,8 +72,20 @@
         .mini-btn {
             background: #1b263b; color: #00ffff; border: 1px solid #00ffff; 
             border-radius: 4px; cursor: pointer; padding: 2px 6px; font-size: 11px;
+.studio-header { display: flex; justify-content: space-between; align-items: center; font-size: 10px; font-weight: bold; color: #00ffff; letter-spacing: 0.8px; text-transform: uppercase; border-bottom: 1px solid #415a77; padding-bottom: 5px; }
+.studio-preview-box { background: #0d1b2a; border: 1px dashed #415a77; border-radius: 4px; padding: 8px; display: flex; justify-content: center; align-items: center; min-height: 32px; }
+.studio-preview-tag { display: inline-block; font-weight: 600; font-family: Arial, sans-serif; transition: all 0.15s ease; }
+.studio-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.studio-color-item { display: flex; justify-content: space-between; align-items: center; background: #0d1b2a; border: 1px solid #415a77; border-radius: 4px; padding: 3px 6px; font-size: 10px; color: #cdd6f4; }
+.studio-color-item input[type="color"] { width: 22px; height: 18px; border: 1px solid #00ffff; border-radius: 3px; background: transparent; cursor: pointer; padding: 0; }
+.studio-slider-row { display: flex; flex-direction: column; gap: 2px; }
+.studio-slider-label { display: flex; justify-content: space-between; font-size: 10px; color: #cdd6f4; }
+.studio-slider-val { color: #00ffff; font-weight: bold; font-family: monospace; }
+.studio-range { width: 100%; accent-color: #00ffff; height: 4px; cursor: pointer; background: #0d1b2a; border-radius: 2px; }
+.studio-raw-label { font-size: 10px; color: #888; text-transform: uppercase; letter-spacing: 0.5px; margin-top: 2px; }
         }
         .mini-btn:active { background: #00ffff; color: #000; }
+        .stylus-studio { background: #1b263b; border: 1px solid #415a77; border-radius: 6px; padding: 10px; margin-bottom: 12px; display: none; flex-direction: column; gap: 8px; }
     </style>
 </head>
 <body>
@@ -181,6 +193,41 @@
             <label class="switch"><input type="checkbox" id="enableCustomStyle"><span class="slider"></span></label>
         </div>
     </div>
+    <div class="stylus-studio" id="stylusStudioPanel">
+        <div class="studio-header"><span>Visual Stylus Studio</span><span>v2.8</span></div>
+        <div class="studio-preview-box"><span id="studioPreviewTag" class="studio-preview-tag">TAG PREVIEW</span></div>
+        <div class="studio-grid">
+            <label class="studio-color-item"><span>Bg</span><input type="color" id="stylusBgColor" value="#2e343d"></label>
+            <label class="studio-color-item"><span>Text</span><input type="color" id="stylusTextColor" value="#00e5ff"></label>
+            <label class="studio-color-item"><span>Border</span><input type="color" id="stylusBorderColor" value="#00e5ff"></label>
+            <label class="studio-color-item"><span>Glow</span><input type="color" id="stylusGlowColor" value="#00e5ff"></label>
+        </div>
+        <div class="studio-slider-row">
+            <div class="studio-slider-label"><span>Font Size</span><span id="stylusFontSizeVal" class="studio-slider-val">13px</span></div>
+            <input type="range" id="stylusFontSize" class="studio-range" min="10" max="24" step="1" value="13">
+        </div>
+        <div class="studio-slider-row">
+            <div class="studio-slider-label"><span>Border Radius</span><span id="stylusBorderRadiusVal" class="studio-slider-val">6px</span></div>
+            <input type="range" id="stylusBorderRadius" class="studio-range" min="0" max="20" step="1" value="6">
+        </div>
+        <div class="studio-slider-row">
+            <div class="studio-slider-label"><span>Border Width</span><span id="stylusBorderWidthVal" class="studio-slider-val">1.5px</span></div>
+            <input type="range" id="stylusBorderWidth" class="studio-range" min="0" max="5" step="0.5" value="1.5">
+        </div>
+        <div class="studio-slider-row">
+            <div class="studio-slider-label"><span>Padding X</span><span id="stylusPaddingXVal" class="studio-slider-val">10px</span></div>
+            <input type="range" id="stylusPaddingX" class="studio-range" min="2" max="24" step="1" value="10">
+        </div>
+        <div class="studio-slider-row">
+            <div class="studio-slider-label"><span>Glow Blur</span><span id="stylusGlowIntensityVal" class="studio-slider-val">6px</span></div>
+            <input type="range" id="stylusGlowIntensity" class="studio-range" min="0" max="20" step="1" value="6">
+        </div>
+        <div class="studio-slider-row">
+            <div class="studio-slider-label"><span>Opacity</span><span id="stylusOpacityVal" class="studio-slider-val">100%</span></div>
+            <input type="range" id="stylusOpacity" class="studio-range" min="0.3" max="1" step="0.05" value="1">
+        </div>
+        <div class="studio-raw-label">Live Generated CSS</div>
+</div
     <textarea id="cssEditor" placeholder="/* Paste your custom CSS here */" style="display: none; width: 93%; height: 160px; margin-bottom: 12px; background: #0d1b2a; color: #00ffcc; border: 1px solid #415a77; border-radius: 4px; padding: 8px; font-family: monospace; font-size: 11px; resize: vertical;" spellcheck="false"></textarea>
 
     <div class="toggle-row">
