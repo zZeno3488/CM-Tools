@@ -276,17 +276,30 @@ document.addEventListener('DOMContentLoaded', () => {
                 chrome.storage.local.set({ customStylusCSS: defaultCSS });
             }
 
-            toggleCssBtn.addEventListener('click', () => {
-                cssEditor.style.display = cssEditor.style.display === 'none' ? 'block' : 'none';
-            });
+          toggleCssBtn.addEventListener('click', () => {
+const isHidden = cssEditor.style.display === 'none' || cssEditor.style.display === '';
+cssEditor.style.display = isHidden ? 'block' : 'none';
+if (stylusStudioPanel) {
+stylusStudioPanel.style.display = isHidden ? 'flex' : 'none';
+}
+toggleCssBtn.classList.toggle('active', isHidden);
+});
 
-            if (resetCssBtn) {
-                resetCssBtn.addEventListener('click', () => {
-                    cssEditor.value = defaultCSS;
-                    cssEditor.style.display = 'block';
-                    chrome.storage.local.set({ customStylusCSS: defaultCSS });
-                });
-            }
+if (resetCssBtn) {
+resetCssBtn.addEventListener('click', () => {
+cssEditor.value = defaultCSS;
+cssEditor.style.display = 'block';
+if (stylusStudioPanel) {
+applyStudioUI(defaultStylusSettings);
+stylusStudioPanel.style.display = 'flex';
+}
+toggleCssBtn.classList.add('active');
+chrome.storage.local.set({
+stylusStudioSettings: { ...defaultStylusSettings },
+customStylusCSS: defaultCSS
+});
+});
+}
 
             cssEditor.addEventListener('input', (e) => {
                 chrome.storage.local.set({ customStylusCSS: e.target.value });
@@ -400,19 +413,7 @@ fontSize: 13, fontWeight: '700', letterSpacing: 0.5, borderRadius: 6, borderWidt
                 const merged = Object.assign({}, current, preset);
                 syncStudioToEditorAndStorage(merged);
             });
-        });
-        if (stylusStudioPanel) {
-            toggleCssBtn.addEventListener('click', () => {
-                stylusStudioPanel.style.display = cssEditor.style.display === 'block' ? 'flex' : 'none';
-            });
-            if (resetCssBtn) {
-                resetCssBtn.addEventListener('click', () => {
-                    applyStudioUI(defaultStylusSettings);
-                    stylusStudioPanel.style.display = 'flex';
-                    cssEditor.value = defaultCSS;
-                    chrome.storage.local.set({ stylusStudioSettings: defaultStylusSettings, customStylusCSS: defaultCSS });
-                });
-            }
+        })
         }
       
         }
