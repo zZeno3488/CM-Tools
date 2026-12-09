@@ -291,19 +291,35 @@ document.addEventListener('DOMContentLoaded', () => {
             cssEditor.addEventListener('input', (e) => {
                 chrome.storage.local.set({ customStylusCSS: e.target.value });
             });
-
-        const stylusStudioPanel = document.getElementById('stylusStudioPanel');
-        const studioPreviewTag = document.getElementById('studioPreviewTag');
-        const defaultStylusSettings = {
-            bgColor: '#2e343d', textColor: '#00e5ff', borderColor: '#00e5ff', glowColor: '#00e5ff',
-            fontSize: 13, borderRadius: 6, borderWidth: 1.5, paddingX: 10, glowIntensity: 6, opacity: 1
-        };
+const stylusStudioPanel = document.getElementById('stylusStudioPanel');
+const studioPreviewTag = document.getElementById('studioPreviewTag');
+const targetSelectorMap = {
+tagLabels: '.tag-label, .tag-label.BD-GX3488',
+operationButtons: '.ant-btn, .el-button, button',
+pendingWidget: '#cm-pending-widget, .cm-pending-widget, #pending-widget'
+};
+const stylusPresets = {
+cyberCyan: { bgColor: '#2e343d', textColor: '#00e5ff', borderColor: '#00e5ff', glowColor: '#00e5ff', fontSize: 13, fontWeight: '700', letterSpacing: 0.5, borderRadius: 6, borderWidth: 1.5, paddingX: 10, glowIntensity: 6, opacity: 1 },
+neonCrimson: { bgColor: '#2a1218', textColor: '#ff4d6d', borderColor: '#ff4d6d', glowColor: '#ff4d6d', fontSize: 13, fontWeight: '700', letterSpacing: 0.5, borderRadius: 6, borderWidth: 1.5, paddingX: 10, glowIntensity: 8, opacity: 1 },
+stealthSlate: { bgColor: '#1e2228', textColor: '#cfd8dc', borderColor: '#546e7a', glowColor: '#546e7a', fontSize: 13, fontWeight: '600', letterSpacing: 0.5, borderRadius: 4, borderWidth: 1, paddingX: 10, glowIntensity: 0, opacity: 0.95 },
+highContrast: { bgColor: '#000000', textColor: '#ffff00', borderColor: '#ffffff', glowColor: '#ffff00', fontSize: 14, fontWeight: '800', letterSpacing: 1, borderRadius: 4, borderWidth: 2, paddingX: 12, glowIntensity: 4, opacity: 1 }
+};
+const defaultStylusSettings = {
+targetSelector: 'tagLabels', customSelector: '.cm-tag-label',
+bgColor: '#2e343d', textColor: '#00e5ff', borderColor: '#00e5ff', glowColor: '#00e5ff',
+fontSize: 13, fontWeight: '700', letterSpacing: 0.5, borderRadius: 6, borderWidth: 1.5, paddingX: 10, glowIntensity: 6, opacity: 1
+};
+            const customSelectorRow = document.getElementById('stylusCustomSelectorRow');
         const studioInputs = {
+            targetSelector: document.getElementById('stylusTargetSelector'),
+            customSelector: document.getElementById('stylusCustomSelector'),
             bgColor: document.getElementById('stylusBgColor'),
             textColor: document.getElementById('stylusTextColor'),
             borderColor: document.getElementById('stylusBorderColor'),
             glowColor: document.getElementById('stylusGlowColor'),
             fontSize: document.getElementById('stylusFontSize'),
+            fontWeight: document.getElementById('stylusFontWeight'),
+            letterSpacing: document.getElementById('stylusLetterSpacing'),
             borderRadius: document.getElementById('stylusBorderRadius'),
             borderWidth: document.getElementById('stylusBorderWidth'),
             paddingX: document.getElementById('stylusPaddingX'),
@@ -311,11 +327,16 @@ document.addEventListener('DOMContentLoaded', () => {
             opacity: document.getElementById('stylusOpacity')
         };
         const applyStudioUI = (s) => {
+            if (studioInputs.targetSelector) studioInputs.targetSelector.value = s.targetSelector || 'tagLabels';
+            if (studioInputs.customSelector) studioInputs.customSelector.value = s.customSelector || '.cm-tag-label';
+            if (customSelectorRow) customSelectorRow.style.display = (s.targetSelector === 'custom') ? 'flex' : 'none';
             if (studioInputs.bgColor) studioInputs.bgColor.value = s.bgColor;
             if (studioInputs.textColor) studioInputs.textColor.value = s.textColor;
             if (studioInputs.borderColor) studioInputs.borderColor.value = s.borderColor;
             if (studioInputs.glowColor) studioInputs.glowColor.value = s.glowColor;
             if (studioInputs.fontSize) { studioInputs.fontSize.value = s.fontSize; const v = document.getElementById('stylusFontSizeVal'); if (v) v.textContent = s.fontSize + 'px'; }
+            if (studioInputs.fontWeight) { studioInputs.fontWeight.value = s.fontWeight || '700'; const v = document.getElementById('stylusFontWeightVal'); if (v) v.textContent = s.fontWeight || '700'; }
+            if (studioInputs.letterSpacing) { studioInputs.letterSpacing.value = s.letterSpacing !== undefined ? s.letterSpacing : 0.5; const v = document.getElementById('stylusLetterSpacingVal'); if (v) v.textContent = (s.letterSpacing !== undefined ? s.letterSpacing : 0.5) + 'px'; }
             if (studioInputs.borderRadius) { studioInputs.borderRadius.value = s.borderRadius; const v = document.getElementById('stylusBorderRadiusVal'); if (v) v.textContent = s.borderRadius + 'px'; }
             if (studioInputs.borderWidth) { studioInputs.borderWidth.value = s.borderWidth; const v = document.getElementById('stylusBorderWidthVal'); if (v) v.textContent = s.borderWidth + 'px'; }
             if (studioInputs.paddingX) { studioInputs.paddingX.value = s.paddingX; const v = document.getElementById('stylusPaddingXVal'); if (v) v.textContent = s.paddingX + 'px'; }
@@ -327,36 +348,57 @@ document.addEventListener('DOMContentLoaded', () => {
                 studioPreviewTag.style.border = s.borderWidth + 'px solid ' + s.borderColor;
                 studioPreviewTag.style.borderRadius = s.borderRadius + 'px';
                 studioPreviewTag.style.fontSize = s.fontSize + 'px';
+                studioPreviewTag.style.fontWeight = s.fontWeight || '700';
+                studioPreviewTag.style.letterSpacing = (s.letterSpacing !== undefined ? s.letterSpacing : 0.5) + 'px';
                 studioPreviewTag.style.padding = '2px ' + s.paddingX + 'px';
                 studioPreviewTag.style.boxShadow = s.glowIntensity > 0 ? '0 0 ' + s.glowIntensity + 'px ' + s.glowColor : 'none';
                 studioPreviewTag.style.opacity = s.opacity;
             }
         };
         const generateStudioCSS = (s) => {
+            const selector = s.targetSelector === 'custom'
+                ? ((s.customSelector || '.cm-tag-label').trim() || '.cm-tag-label')
+                : (targetSelectorMap[s.targetSelector] || targetSelectorMap.tagLabels);
             const shadow = s.glowIntensity > 0 ? '0 0 ' + s.glowIntensity + 'px ' + s.glowColor : 'none';
-            return '.tag-label, .tag-label.BD-GX3488 {\n  background-color: ' + s.bgColor + ' !important;\n  color: ' + s.textColor + ' !important;\n  border: ' + s.borderWidth + 'px solid ' + s.borderColor + ' !important;\n  border-radius: ' + s.borderRadius + 'px !important;\n  font-size: ' + s.fontSize + 'px !important;\n  padding: 2px ' + s.paddingX + 'px !important;\n  box-shadow: ' + shadow + ' !important;\n  opacity: ' + s.opacity + ' !important;\n}';
+            return selector + ' {\n  background-color: ' + s.bgColor + ' !important;\n  color: ' + s.textColor + ' !important;\n  border: ' + s.borderWidth + 'px solid ' + s.borderColor + ' !important;\n  border-radius: ' + s.borderRadius + 'px !important;\n  font-size: ' + s.fontSize + 'px !important;\n  font-weight: ' + (s.fontWeight || '700') + ' !important;\n  letter-spacing: ' + (s.letterSpacing !== undefined ? s.letterSpacing : 0.5) + 'px !important;\n  padding: 2px ' + s.paddingX + 'px !important;\n  box-shadow: ' + shadow + ' !important;\n  opacity: ' + s.opacity + ' !important;\n}';
         };
-        const savedStudio = Object.assign({}, defaultStylusSettings, result.stylusStudioSettings || {});
+        const readStudioUI = () => ({
+            targetSelector: studioInputs.targetSelector ? studioInputs.targetSelector.value : 'tagLabels',
+            customSelector: studioInputs.customSelector ? studioInputs.customSelector.value : '.cm-tag-label',
+            bgColor: studioInputs.bgColor.value,
+            textColor: studioInputs.textColor.value,
+            borderColor: studioInputs.borderColor.value,
+            glowColor: studioInputs.glowColor.value,
+            fontSize: Number(studioInputs.fontSize.value),
+            fontWeight: studioInputs.fontWeight ? studioInputs.fontWeight.value : '700',
+            letterSpacing: studioInputs.letterSpacing ? Number(studioInputs.letterSpacing.value) : 0.5,
+            borderRadius: Number(studioInputs.borderRadius.value),
+            borderWidth: Number(studioInputs.borderWidth.value),
+            paddingX: Number(studioInputs.paddingX.value),
+            glowIntensity: Number(studioInputs.glowIntensity.value),
+            opacity: Number(studioInputs.opacity.value)
+        });
+            const savedStudio = Object.assign({}, defaultStylusSettings, result.stylusStudioSettings || {});
         applyStudioUI(savedStudio);
+        const syncStudioToEditorAndStorage = (settings) => {
+            applyStudioUI(settings);
+            const generatedCSS = generateStudioCSS(settings);
+            cssEditor.value = generatedCSS;
+            chrome.storage.local.set({ stylusStudioSettings: settings, customStylusCSS: generatedCSS });
+        };
         Object.values(studioInputs).forEach((el) => {
             if (!el) return;
-            el.addEventListener('input', () => {
-                const current = {
-                    bgColor: studioInputs.bgColor.value,
-                    textColor: studioInputs.textColor.value,
-                    borderColor: studioInputs.borderColor.value,
-                    glowColor: studioInputs.glowColor.value,
-                    fontSize: Number(studioInputs.fontSize.value),
-                    borderRadius: Number(studioInputs.borderRadius.value),
-                    borderWidth: Number(studioInputs.borderWidth.value),
-                    paddingX: Number(studioInputs.paddingX.value),
-                    glowIntensity: Number(studioInputs.glowIntensity.value),
-                    opacity: Number(studioInputs.opacity.value)
-                };
-                applyStudioUI(current);
-                const generatedCSS = generateStudioCSS(current);
-                cssEditor.value = generatedCSS;
-                chrome.storage.local.set({ customStylusCSS: generatedCSS, stylusStudioSettings: current });
+            const handler = () => syncStudioToEditorAndStorage(readStudioUI());
+            el.addEventListener('input', handler);
+            if (el.tagName === 'SELECT') el.addEventListener('change', handler);
+        });
+        document.querySelectorAll('.studio-preset-btn').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const preset = stylusPresets[btn.dataset.preset];
+                if (!preset) return;
+                const current = readStudioUI();
+                const merged = Object.assign({}, current, preset);
+                syncStudioToEditorAndStorage(merged);
             });
         });
         if (stylusStudioPanel) {
@@ -367,9 +409,12 @@ document.addEventListener('DOMContentLoaded', () => {
                 resetCssBtn.addEventListener('click', () => {
                     applyStudioUI(defaultStylusSettings);
                     stylusStudioPanel.style.display = 'flex';
-                    chrome.storage.local.set({ stylusStudioSettings: defaultStylusSettings });
+                    cssEditor.value = defaultCSS;
+                    chrome.storage.local.set({ stylusStudioSettings: defaultStylusSettings, customStylusCSS: defaultCSS });
                 });
             }
+        }
+      
         }
         }
 
