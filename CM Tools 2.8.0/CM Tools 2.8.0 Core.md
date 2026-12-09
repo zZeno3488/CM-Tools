@@ -37,7 +37,7 @@ MONITORING, ALERTS & AUDIO
 - Shift Action Tracker: Tracks your live session action counts directly in the interface.
 
 VISUAL TOOLS, CUSTOMIZATION & METRICS
-- Custom CSS (Stylus) (`style_injector.js`): Apply your own custom CSS styles to the auditing interface via the built-in CSS editor in the popup menu.
+- Custom CSS (Stylus) (`style_injector.js`): Apply your own custom CSS styles to the auditing interface via the built-in CSS editor in the popup menu. Includes the Visual Stylus Studio panel featuring a Target Selector dropdown (with Custom Selector support), Quick Presets (Cyber Cyan, Neon Crimson, Stealth Slate, High Contrast), 4 color pickers (Background, Text, Border, Glow), typography and layout sliders (Font Size, Font Weight, Letter Spacing, Border Radius, Border Width, Padding X, Glow Intensity, Opacity), a live TAG PREVIEW badge, and automatic `chrome.storage.local` sync (`stylusStudioSettings` and `customStylusCSS`) with `#cssEditor` and Reset.
 - Rotatable 9-Grid (`grid_tool.js`): Draggable and rotatable 9-grid overlay for inspecting image/video composition.
 - Digital Clock & 24-Hour Format (`digital_clock.js`): Floating digital clock overlay with an optional 24-Hour Format toggle.
 - Tag Injector & Global OSS Metrics / Watermark (`inject_watermark.js`): Inject custom tags and global-oss metrics/watermark overlays onto the workspace.
