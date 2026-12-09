@@ -72,6 +72,7 @@
         .mini-btn {
             background: #1b263b; color: #00ffff; border: 1px solid #00ffff; 
             border-radius: 4px; cursor: pointer; padding: 2px 6px; font-size: 11px;
+      }
 .studio-header { display: flex; justify-content: space-between; align-items: center; font-size: 10px; font-weight: bold; color: #00ffff; letter-spacing: 0.8px; text-transform: uppercase; border-bottom: 1px solid #415a77; padding-bottom: 5px; }
 .studio-preview-box { background: #0d1b2a; border: 1px dashed #415a77; border-radius: 4px; padding: 8px; display: flex; justify-content: center; align-items: center; min-height: 32px; }
 .studio-preview-tag { display: inline-block; font-weight: 600; font-family: Arial, sans-serif; transition: all 0.15s ease; }
@@ -82,8 +83,14 @@
 .studio-slider-label { display: flex; justify-content: space-between; font-size: 10px; color: #cdd6f4; }
 .studio-slider-val { color: #00ffff; font-weight: bold; font-family: monospace; }
 .studio-range { width: 100%; accent-color: #00ffff; height: 4px; cursor: pointer; background: #0d1b2a; border-radius: 2px; }
-.studio-raw-label { font-size: 10px; color: #888; text-transform: uppercase; letter-spacing: 0.5px; margin-top: 2px; }
-        }
+      .studio-raw-label { font-size: 10px; color: #888; text-transform: uppercase; letter-spacing: 0.5px; margin-top: 2px; }
+      .studio-control-row { display: flex; flex-direction: column; gap: 3px; }
+      .studio-select, .studio-input { width: 100%; box-sizing: border-box; background: #0d1b2a; color: #00ffff; border: 1px solid #415a77; border-radius: 4px; padding: 4px 6px; font-size: 11px; font-family: inherit; outline: none; }
+      .studio-select:focus, .studio-input:focus { border-color: #00ffff; }
+      .studio-presets { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+      .studio-preset-btn { background: #1b263b; color: #cdd6f4; border: 1px solid #415a77; border-radius: 4px; padding: 4px 6px; font-size: 10px; font-weight: bold; cursor: pointer; text-align: center; transition: all 0.15s ease; }
+      .studio-preset-btn:hover { border-color: #00ffff; color: #00ffff; }
+      .studio-preset-btn.active { background: #00ffff; color: #0d1b2a; border-color: #00ffff; }
         .mini-btn:active { background: #00ffff; color: #000; }
         .stylus-studio { background: #1b263b; border: 1px solid #415a77; border-radius: 6px; padding: 10px; margin-bottom: 12px; display: none; flex-direction: column; gap: 8px; }
     </style>
@@ -196,6 +203,28 @@
     <div class="stylus-studio" id="stylusStudioPanel">
         <div class="studio-header"><span>Visual Stylus Studio</span><span>v2.8</span></div>
         <div class="studio-preview-box"><span id="studioPreviewTag" class="studio-preview-tag">TAG PREVIEW</span></div>
+            <div class="studio-control-row">
+                <div class="studio-slider-label"><span>Target Selector</span></div>
+                <select id="stylusTargetSelector" class="studio-select">
+                    <option value="tagLabels">Tag Labels</option>
+                    <option value="operationButtons">Operation Buttons</option>
+                    <option value="pendingWidget">Pending Widget</option>
+                    <option value="custom">Custom Selector</option>
+                </select>
+            </div>
+            <div class="studio-control-row" id="stylusCustomSelectorRow" style="display: none;">
+                <div class="studio-slider-label"><span>Custom Selector</span></div>
+                <input type="text" id="stylusCustomSelector" class="studio-input" placeholder="e.g. .cm-tag-label, #my-id" value=".cm-tag-label">
+            </div>
+            <div class="studio-control-row">
+                <div class="studio-slider-label"><span>Quick Presets</span></div>
+                <div class="studio-presets">
+                    <button type="button" class="studio-preset-btn" data-preset="cyberCyan">Cyber Cyan</button>
+                    <button type="button" class="studio-preset-btn" data-preset="neonCrimson">Neon Crimson</button>
+                    <button type="button" class="studio-preset-btn" data-preset="stealthSlate">Stealth Slate</button>
+                    <button type="button" class="studio-preset-btn" data-preset="highContrast">High Contrast</button>
+                </div>
+            </div>
         <div class="studio-grid">
             <label class="studio-color-item"><span>Bg</span><input type="color" id="stylusBgColor" value="#2e343d"></label>
             <label class="studio-color-item"><span>Text</span><input type="color" id="stylusTextColor" value="#00e5ff"></label>
@@ -205,7 +234,21 @@
         <div class="studio-slider-row">
             <div class="studio-slider-label"><span>Font Size</span><span id="stylusFontSizeVal" class="studio-slider-val">13px</span></div>
             <input type="range" id="stylusFontSize" class="studio-range" min="10" max="24" step="1" value="13">
-        </div>
+            </div>
+            <div class="studio-control-row">
+                <div class="studio-slider-label"><span>Font Weight</span><span id="stylusFontWeightVal" class="studio-slider-val">700</span></div>
+                <select id="stylusFontWeight" class="studio-select">
+                    <option value="400">400 (Normal)</option>
+                    <option value="500">500 (Medium)</option>
+                    <option value="600">600 (Semi-Bold)</option>
+                    <option value="700" selected>700 (Bold)</option>
+                    <option value="800">800 (Extra-Bold)</option>
+                </select>
+            </div>
+            <div class="studio-slider-row">
+                <div class="studio-slider-label"><span>Letter Spacing</span><span id="stylusLetterSpacingVal" class="studio-slider-val">0.5px</span></div>
+                <input type="range" id="stylusLetterSpacing" class="studio-range" min="-1" max="6" step="0.5" value="0.5">
+            </div>
         <div class="studio-slider-row">
             <div class="studio-slider-label"><span>Border Radius</span><span id="stylusBorderRadiusVal" class="studio-slider-val">6px</span></div>
             <input type="range" id="stylusBorderRadius" class="studio-range" min="0" max="20" step="1" value="6">
