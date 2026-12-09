@@ -275,7 +275,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 cssEditor.value = defaultCSS;
                 chrome.storage.local.set({ customStylusCSS: defaultCSS });
             }
-
+    const stylusStudioPanel = document.getElementById('stylusStudioPanel');
+            
           toggleCssBtn.addEventListener('click', () => {
 const isHidden = cssEditor.style.display === 'none' || cssEditor.style.display === '';
 cssEditor.style.display = isHidden ? 'block' : 'none';
@@ -293,6 +294,10 @@ if (stylusStudioPanel) {
 applyStudioUI(defaultStylusSettings);
 stylusStudioPanel.style.display = 'flex';
 }
+const resetGrayFrameColor = document.getElementById('grayFrameColor');
+const resetGrayFrameMonarchColor = document.getElementById('grayFrameMonarchColor');
+if (resetGrayFrameColor) resetGrayFrameColor.value = defaultStylusSettings.grayFrameColor;
+if (resetGrayFrameMonarchColor) resetGrayFrameMonarchColor.value = defaultStylusSettings.grayFrameMonarchColor;
 toggleCssBtn.classList.add('active');
 chrome.storage.local.set({
 stylusStudioSettings: { ...defaultStylusSettings },
@@ -304,10 +309,11 @@ customStylusCSS: defaultCSS
             cssEditor.addEventListener('input', (e) => {
                 chrome.storage.local.set({ customStylusCSS: e.target.value });
             });
-const stylusStudioPanel = document.getElementById('stylusStudioPanel');
+
 const studioPreviewTag = document.getElementById('studioPreviewTag');
 const targetSelectorMap = {
 tagLabels: '.tag-label, .tag-label.BD-GX3488',
+bdGx3488: '.tag-label, .tag-label.BD-GX3488',
 operationButtons: '.ant-btn, .el-button, button',
 pendingWidget: '#cm-pending-widget, .cm-pending-widget, #pending-widget'
 };
@@ -320,6 +326,7 @@ highContrast: { bgColor: '#000000', textColor: '#ffff00', borderColor: '#ffffff'
 const defaultStylusSettings = {
 targetSelector: 'tagLabels', customSelector: '.cm-tag-label',
 bgColor: '#2e343d', textColor: '#00e5ff', borderColor: '#00e5ff', glowColor: '#00e5ff',
+grayFrameColor: '#07688e', grayFrameMonarchColor: '#ffffff',
 fontSize: 13, fontWeight: '700', letterSpacing: 0.5, borderRadius: 6, borderWidth: 1.5, paddingX: 10, glowIntensity: 6, opacity: 1
 };
             const customSelectorRow = document.getElementById('stylusCustomSelectorRow');
@@ -330,6 +337,8 @@ fontSize: 13, fontWeight: '700', letterSpacing: 0.5, borderRadius: 6, borderWidt
             textColor: document.getElementById('stylusTextColor'),
             borderColor: document.getElementById('stylusBorderColor'),
             glowColor: document.getElementById('stylusGlowColor'),
+    grayFrameColor: document.getElementById('grayFrameColor'),
+    grayFrameMonarchColor: document.getElementById('grayFrameMonarchColor'),
             fontSize: document.getElementById('stylusFontSize'),
             fontWeight: document.getElementById('stylusFontWeight'),
             letterSpacing: document.getElementById('stylusLetterSpacing'),
@@ -347,6 +356,8 @@ fontSize: 13, fontWeight: '700', letterSpacing: 0.5, borderRadius: 6, borderWidt
             if (studioInputs.textColor) studioInputs.textColor.value = s.textColor;
             if (studioInputs.borderColor) studioInputs.borderColor.value = s.borderColor;
             if (studioInputs.glowColor) studioInputs.glowColor.value = s.glowColor;
+    if (studioInputs.grayFrameColor) studioInputs.grayFrameColor.value = s.grayFrameColor || '#07688e';
+    if (studioInputs.grayFrameMonarchColor) studioInputs.grayFrameMonarchColor.value = s.grayFrameMonarchColor || '#ffffff';
             if (studioInputs.fontSize) { studioInputs.fontSize.value = s.fontSize; const v = document.getElementById('stylusFontSizeVal'); if (v) v.textContent = s.fontSize + 'px'; }
             if (studioInputs.fontWeight) { studioInputs.fontWeight.value = s.fontWeight || '700'; const v = document.getElementById('stylusFontWeightVal'); if (v) v.textContent = s.fontWeight || '700'; }
             if (studioInputs.letterSpacing) { studioInputs.letterSpacing.value = s.letterSpacing !== undefined ? s.letterSpacing : 0.5; const v = document.getElementById('stylusLetterSpacingVal'); if (v) v.textContent = (s.letterSpacing !== undefined ? s.letterSpacing : 0.5) + 'px'; }
@@ -382,6 +393,8 @@ fontSize: 13, fontWeight: '700', letterSpacing: 0.5, borderRadius: 6, borderWidt
             textColor: studioInputs.textColor.value,
             borderColor: studioInputs.borderColor.value,
             glowColor: studioInputs.glowColor.value,
+        grayFrameColor: studioInputs.grayFrameColor ? studioInputs.grayFrameColor.value : '#07688e',
+        grayFrameMonarchColor: studioInputs.grayFrameMonarchColor ? studioInputs.grayFrameMonarchColor.value : '#ffffff',
             fontSize: Number(studioInputs.fontSize.value),
             fontWeight: studioInputs.fontWeight ? studioInputs.fontWeight.value : '700',
             letterSpacing: studioInputs.letterSpacing ? Number(studioInputs.letterSpacing.value) : 0.5,
@@ -393,18 +406,66 @@ fontSize: 13, fontWeight: '700', letterSpacing: 0.5, borderRadius: 6, borderWidt
         });
             const savedStudio = Object.assign({}, defaultStylusSettings, result.stylusStudioSettings || {});
         applyStudioUI(savedStudio);
-        const syncStudioToEditorAndStorage = (settings) => {
-            applyStudioUI(settings);
-            const generatedCSS = generateStudioCSS(settings);
-            cssEditor.value = generatedCSS;
-            chrome.storage.local.set({ stylusStudioSettings: settings, customStylusCSS: generatedCSS });
-        };
-        Object.values(studioInputs).forEach((el) => {
-            if (!el) return;
-            const handler = () => syncStudioToEditorAndStorage(readStudioUI());
-            el.addEventListener('input', handler);
-            if (el.tagName === 'SELECT') el.addEventListener('change', handler);
-        });
+    const escapeRegExp = (str) => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const upsertCssRule = (cssText, selector, newRule) => {
+        const base = (cssText || '').trim();
+        const escaped = escapeRegExp(selector.trim()).replace(/\s+/g, '\\s+');
+        const regex = new RegExp('(?:^|\\n)\\s*' + escaped + '\\s*\\{[\\s\\S]*?\\}', 'm');
+        if (regex.test(base)) {
+            return base.replace(regex, (match) => (match.startsWith('\n') ? '\n' : '') + newRule);
+        }
+        return base ? base + '\n\n' + newRule : newRule;
+    };
+    const upsertCssRuleProperty = (cssText, selector, property, value) => {
+        const base = (cssText || '').trim();
+        const escapedSel = escapeRegExp(selector.trim()).replace(/\s+/g, '\\s+');
+        const ruleRegex = new RegExp('((?:^|\\n)\\s*' + escapedSel + '\\s*\\{)([\\s\\S]*?)(\\})', 'm');
+        const propRegex = new RegExp('(^|\\n)(\\s*' + escapeRegExp(property) + '\\s*:\\s*)([^;\\n]+)(;?)', 'm');
+        if (ruleRegex.test(base)) {
+            return base.replace(ruleRegex, (_, open, body, close) => {
+                let updatedBody;
+                if (propRegex.test(body)) {
+                    updatedBody = body.replace(propRegex, '$1$2' + value + '$4');
+                } else {
+                    const trimmedBody = body.replace(/\s+$/, '');
+                    updatedBody = trimmedBody + '\n    ' + property + ': ' + value + ';\n';
+                }
+                return open + updatedBody + close;
+            });
+        }
+        const newRule = selector + ' {\n    ' + property + ': ' + value + ';\n}';
+        return base ? base + '\n\n' + newRule : newRule;
+    };
+    const syncGrayFrameCSS = (settings, cssText) => {
+        let updated = cssText !== undefined ? cssText : (cssEditor ? cssEditor.value : defaultCSS);
+        if (!updated || !updated.trim()) updated = defaultCSS;
+        const bg = settings.grayFrameColor || defaultStylusSettings.grayFrameColor;
+        const monarch = settings.grayFrameMonarchColor || defaultStylusSettings.grayFrameMonarchColor;
+        updated = upsertCssRuleProperty(updated, '.cv-bigo-figure.gray, .gray', 'background-color', bg + ' !important');
+        updated = upsertCssRuleProperty(updated, '.cv-bigo-figure.gray::after, .gray::after', 'color', monarch + ' !important');
+        return updated;
+    };
+          const syncStudioToEditorAndStorage = (settings, changedKey) => {
+        applyStudioUI(settings);
+        let updatedCSS = (cssEditor && cssEditor.value && cssEditor.value.trim()) ? cssEditor.value : defaultCSS;
+        if (changedKey === 'grayFrameColor' || changedKey === 'grayFrameMonarchColor') {
+            updatedCSS = syncGrayFrameCSS(settings, updatedCSS);
+        } else {
+            const selector = settings.targetSelector === 'custom'
+                ? ((settings.customSelector || '.cm-tag-label').trim() || '.cm-tag-label')
+                : (targetSelectorMap[settings.targetSelector] || targetSelectorMap.tagLabels);
+            const generatedRule = generateStudioCSS(settings);
+            updatedCSS = upsertCssRule(updatedCSS, selector, generatedRule);
+        }
+        if (cssEditor) cssEditor.value = updatedCSS;
+        chrome.storage.local.set({ stylusStudioSettings: settings, customStylusCSS: updatedCSS });
+    };
+    Object.entries(studioInputs).forEach(([key, el]) => {
+        if (!el) return;
+        const handler = () => syncStudioToEditorAndStorage(readStudioUI(), key);
+        el.addEventListener('input', handler);
+        if (el.tagName === 'SELECT') el.addEventListener('change', handler);
+    });
         document.querySelectorAll('.studio-preset-btn').forEach((btn) => {
             btn.addEventListener('click', () => {
                 const preset = stylusPresets[btn.dataset.preset];
