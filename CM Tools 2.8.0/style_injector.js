@@ -98,13 +98,13 @@
         applyStyle();
     });
 
-    chrome.storage.onChanged.addListener((changes) => {
+    chrome.storage.onChanged.addListener((changes, areaName) => { if (areaName !== 'local') return;
         if (changes.enableCustomStyle !== undefined) {
-            isEnabled = changes.enableCustomStyle.newValue;
+            isEnabled = changes.enableCustomStyle.newValue === true;
             applyStyle();
         }
         if (changes.customStylusCSS !== undefined) {
-            customCSS = changes.customStylusCSS.newValue;
+            customCSS = changes.customStylusCSS.newValue !== undefined ? changes.customStylusCSS.newValue : defaultCSS;
             applyStyle();
         }
     });
