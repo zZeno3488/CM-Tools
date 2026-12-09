@@ -269,12 +269,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const resetCssBtn = document.getElementById('resetCssBtn');
 
         if (cssEditor && toggleCssBtn) {
-            if (result.customStylusCSS !== undefined) {
-                cssEditor.value = result.customStylusCSS;
-            } else {
-                cssEditor.value = defaultCSS;
-                chrome.storage.local.set({ customStylusCSS: defaultCSS });
-            }
+            
     const stylusStudioPanel = document.getElementById('stylusStudioPanel');
             
           toggleCssBtn.addEventListener('click', () => {
@@ -441,10 +436,16 @@ fontSize: 13, fontWeight: '700', letterSpacing: 0.5, borderRadius: 6, borderWidt
         if (!updated || !updated.trim()) updated = defaultCSS;
         const bg = settings.grayFrameColor || defaultStylusSettings.grayFrameColor;
         const monarch = settings.grayFrameMonarchColor || defaultStylusSettings.grayFrameMonarchColor;
-        updated = upsertCssRuleProperty(updated, '.cv-bigo-figure.gray, .gray', 'background-color', bg + ' !important');
-        updated = upsertCssRuleProperty(updated, '.cv-bigo-figure.gray::after, .gray::after', 'color', monarch + ' !important');
+        const graySel = new RegExp('(?:^|\\n)\\s*\\.cv-bigo-figure\\.gray,\\s*\\.gray\\s*\\{', 'm').test(updated) ? '.cv-bigo-figure.gray, .gray' : (new RegExp('(?:^|\\n)\\s*\\.cv-bigo-figure\\.gray\\s*\\{', 'm').test(updated) ? '.cv-bigo-figure.gray' : '.cv-bigo-figure.gray, .gray');
+        const monarchSel = new RegExp('(?:^|\\n)\\s*\\.cv-bigo-figure\\.gray::after,\\s*\\.gray::after\\s*\\{', 'm').test(updated) ? '.cv-bigo-figure.gray::after, .gray::after' : (new RegExp('(?:^|\\n)\\s*\\.cv-bigo-figure\\.gray::after\\s*\\{', 'm').test(updated) ? '.cv-bigo-figure.gray::after' : '.cv-bigo-figure.gray::after, .gray::after');
+        updated = upsertCssRuleProperty(updated, graySel, 'background-color', bg + ' !important');
+        updated = upsertCssRuleProperty(updated, monarchSel, 'color', monarch + ' !important');
         return updated;
-    };
+    };}
+        const initSelector = savedStudio.targetSelector === 'custom' ? ((savedStudio.customSelector || '.cm-tag-label').trim() || '.cm-tag-label') : (targetSelectorMap[savedStudio.targetSelector] || targetSelectorMap.tagLabels);
+        const initialCSS = result.customStylusCSS !== undefined ? result.customStylusCSS : syncGrayFrameCSS(savedStudio, upsertCssRule(defaultCSS, initSelector, generateStudioCSS(savedStudio)));
+        cssEditor.value = initialCSS;
+        if (result.customStylusCSS === undefined) chrome.storage.local.set({ customStylusCSS: initialCSS });
           const syncStudioToEditorAndStorage = (settings, changedKey) => {
         applyStudioUI(settings);
         let updatedCSS = (cssEditor && cssEditor.value && cssEditor.value.trim()) ? cssEditor.value : defaultCSS;
@@ -464,7 +465,7 @@ fontSize: 13, fontWeight: '700', letterSpacing: 0.5, borderRadius: 6, borderWidt
         if (!el) return;
         const handler = () => syncStudioToEditorAndStorage(readStudioUI(), key);
         el.addEventListener('input', handler);
-        if (el.tagName === 'SELECT') el.addEventListener('change', handler);
+        el.addEventListener('change', handler);
     });
         document.querySelectorAll('.studio-preset-btn').forEach((btn) => {
             btn.addEventListener('click', () => {
