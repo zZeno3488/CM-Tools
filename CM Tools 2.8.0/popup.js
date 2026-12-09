@@ -416,8 +416,6 @@ fontSize: 13, fontWeight: '700', letterSpacing: 0.5, borderRadius: 6, borderWidt
         })
         }
       
-        }
-        }
 
         const waUidBox = document.getElementById('waUidConfigBox');
         const waUidToggle = document.getElementById('enableWaUid');
