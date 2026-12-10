@@ -18,7 +18,7 @@
 
 .cv-bigo-figure.gray::after, .gray::after {
     content: "Monarch" !important;
-    color: #ffffffe0 !important;
+    color: #ffffff !important;
     position: absolute !important;
     top: 50% !important;
     left: 50% !important;
@@ -56,7 +56,7 @@
     border-color: #fff !important;
 }
 
-.cv-bigo-figure.gray {
+.cv-bigo-figure.gray, .gray {
     background-color: #07688e !important;
     border: 1px solid #5598c7eb !important;
     box-shadow: none !important;
