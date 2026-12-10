@@ -1,8 +1,8 @@
-let isAuditToolActive = false;
+let isAuditToolActive = true;
 let returnWaShortcut = "Alt+w";
 
 chrome.storage.local.get(["enableWaUid", "keyReturnWa"], (res) => {
-  isAuditToolActive = res.enableWaUid === true;
+  isAuditToolActive = res.enableWaUid !== false;
   if (res.keyReturnWa) returnWaShortcut = res.keyReturnWa;
 });
 
@@ -10,7 +10,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
   if (area === "local") {
     if (changes.enableWaUid || changes.keyReturnWa) {
       chrome.storage.local.get(["enableWaUid", "keyReturnWa"], (res) => {
-        isAuditToolActive = res.enableWaUid === true;
+        isAuditToolActive = res.enableWaUid !== false;
         returnWaShortcut = res.keyReturnWa || "Alt+w";
       });
     }
