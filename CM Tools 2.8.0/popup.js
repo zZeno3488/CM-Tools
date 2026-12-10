@@ -342,23 +342,23 @@ const gfHex = document.getElementById('grayFrameColorHex'); if (gfHex) gfHex.val
             return selector + ' {\n  background-color: ' + s.bgColor + ' !important;\n  color: ' + s.textColor + ' !important;\n  border: ' + s.borderWidth + 'px solid ' + s.borderColor + ' !important;\n  border-radius: ' + s.borderRadius + 'px !important;\n  font-size: ' + s.fontSize + 'px !important;\n  font-weight: ' + (s.fontWeight || '700') + ' !important;\n  letter-spacing: ' + (s.letterSpacing !== undefined ? s.letterSpacing : 0.5) + 'px !important;\n  padding: 2px ' + s.paddingX + 'px !important;\n  box-shadow: ' + shadow + ' !important;\n  opacity: ' + s.opacity + ' !important;\n}';
         };
         const readStudioUI = () => ({
-            targetSelector: studioInputs.targetSelector ? studioInputs.targetSelector.value : 'tagLabels',
-            customSelector: studioInputs.customSelector ? studioInputs.customSelector.value : '.cm-tag-label',
-            bgColor: studioInputs.bgColor.value,
-            textColor: studioInputs.textColor.value,
-            borderColor: studioInputs.borderColor.value,
-            glowColor: studioInputs.glowColor.value,
-grayFrameText: studioInputs.grayFrameText ? studioInputs.grayFrameText.value : defaultStylusSettings.grayFrameText,
-        grayFrameColor: studioInputs.grayFrameColor ? studioInputs.grayFrameColor.value : '#07688e',
-        grayFrameMonarchColor: studioInputs.grayFrameMonarchColor ? studioInputs.grayFrameMonarchColor.value : '#ffffff',
-            fontSize: Number(studioInputs.fontSize.value),
-            fontWeight: studioInputs.fontWeight ? studioInputs.fontWeight.value : '700',
-            letterSpacing: studioInputs.letterSpacing ? Number(studioInputs.letterSpacing.value) : 0.5,
-            borderRadius: Number(studioInputs.borderRadius.value),
-            borderWidth: Number(studioInputs.borderWidth.value),
-            paddingX: Number(studioInputs.paddingX.value),
-            glowIntensity: Number(studioInputs.glowIntensity.value),
-            opacity: Number(studioInputs.opacity.value)
+            targetSelector: studioInputs.targetSelector?.value ?? defaultStylusSettings.targetSelector,
+            customSelector: studioInputs.customSelector?.value ?? defaultStylusSettings.customSelector,
+            bgColor: studioInputs.bgColor?.value ?? defaultStylusSettings.bgColor,
+            textColor: studioInputs.textColor?.value ?? defaultStylusSettings.textColor,
+            borderColor: studioInputs.borderColor?.value ?? defaultStylusSettings.borderColor,
+            glowColor: studioInputs.glowColor?.value ?? defaultStylusSettings.glowColor,
+grayFrameText: studioInputs.grayFrameText?.value ?? defaultStylusSettings.grayFrameText,
+        grayFrameColor: studioInputs.grayFrameColor?.value ?? defaultStylusSettings.grayFrameColor,
+        grayFrameMonarchColor: studioInputs.grayFrameMonarchColor?.value ?? defaultStylusSettings.grayFrameMonarchColor,
+            fontSize: Number(studioInputs.fontSize?.value ?? defaultStylusSettings.fontSize),
+            fontWeight: studioInputs.fontWeight?.value ?? defaultStylusSettings.fontWeight,
+            letterSpacing: Number(studioInputs.letterSpacing?.value ?? defaultStylusSettings.letterSpacing),
+            borderRadius: Number(studioInputs.borderRadius?.value ?? defaultStylusSettings.borderRadius),
+            borderWidth: Number(studioInputs.borderWidth?.value ?? defaultStylusSettings.borderWidth),
+            paddingX: Number(studioInputs.paddingX?.value ?? defaultStylusSettings.paddingX),
+            glowIntensity: Number(studioInputs.glowIntensity?.value ?? defaultStylusSettings.glowIntensity),
+            opacity: Number(studioInputs.opacity?.value ?? defaultStylusSettings.opacity)
         });
             toggleCssBtn.addEventListener('click', () => {
 const isHidden = cssEditor.style.display === 'none' || cssEditor.style.display === '';
@@ -476,6 +476,57 @@ updated = upsertCssRuleProperty(updated, monarchSel, 'content', '"' + escapedTex
                 const merged = Object.assign({}, current, preset);
                 syncStudioToEditorAndStorage(merged);
             });
+            const gfColorEl = document.getElementById('grayFrameColor');
+const gfHexEl = document.getElementById('grayFrameColorHex');
+const gfMonarchEl = document.getElementById('grayFrameMonarchColor');
+const gfEyeBtn = document.getElementById('grayFrameEyedropperBtn');
+const gfMonarchEyeBtn = document.getElementById('grayFrameMonarchEyedropperBtn');
+if (gfColorEl && gfHexEl) {
+gfColorEl.addEventListener('input', () => { gfHexEl.value = gfColorEl.value; });
+gfColorEl.addEventListener('change', () => { gfHexEl.value = gfColorEl.value; });
+const syncGfFromHex = () => {
+let v = gfHexEl.value.trim();
+if (v && !v.startsWith('#')) v = '#' + v;
+if (/^#[0-9a-fA-F]{6}$/.test(v)) {
+gfColorEl.value = v.toLowerCase();
+syncStudioToEditorAndStorage(readStudioUI(), 'grayFrameColor');
+}
+};
+gfHexEl.addEventListener('input', syncGfFromHex);
+gfHexEl.addEventListener('change', syncGfFromHex);
+}
+if (!window.EyeDropper) {
+[gfEyeBtn, gfMonarchEyeBtn].forEach(b => { if (b) { b.style.display = 'none'; b.disabled = true; } });
+} else {
+    if (gfEyeBtn && gfColorEl) {
+gfEyeBtn.addEventListener('click', async () => {
+try {
+const res = await new window.EyeDropper().open();
+if (res && res.sRGBHex) {
+const hex = res.sRGBHex.toLowerCase();
+gfColorEl.value = hex;
+if (gfHexEl) gfHexEl.value = hex;
+syncStudioToEditorAndStorage(readStudioUI(), 'grayFrameColor');
+}
+} catch (err) {
+if (!err || err.name !== 'AbortError') console.error(err);
+}
+});
+}
+if (gfMonarchEyeBtn && gfMonarchEl) {
+gfMonarchEyeBtn.addEventListener('click', async () => {
+try {
+const res = await new window.EyeDropper().open();
+if (res && res.sRGBHex) {
+gfMonarchEl.value = res.sRGBHex.toLowerCase();
+syncStudioToEditorAndStorage(readStudioUI(), 'grayFrameMonarchColor');
+}
+} catch (err) {
+if (!err || err.name !== 'AbortError') console.error(err);
+}
+});
+}
+}
         })
         }
       
@@ -529,58 +580,6 @@ updated = upsertCssRuleProperty(updated, monarchSel, 'content', '"' + escapedTex
             });
         }
     
-
-const gfColorEl = document.getElementById('grayFrameColor');
-const gfHexEl = document.getElementById('grayFrameColorHex');
-const gfMonarchEl = document.getElementById('grayFrameMonarchColor');
-const gfEyeBtn = document.getElementById('grayFrameEyedropperBtn');
-const gfMonarchEyeBtn = document.getElementById('grayFrameMonarchEyedropperBtn');
-if (gfColorEl && gfHexEl) {
-gfColorEl.addEventListener('input', () => { gfHexEl.value = gfColorEl.value; });
-gfColorEl.addEventListener('change', () => { gfHexEl.value = gfColorEl.value; });
-const syncGfFromHex = () => {
-let v = gfHexEl.value.trim();
-if (v && !v.startsWith('#')) v = '#' + v;
-if (/^#[0-9a-fA-F]{6}$/.test(v)) {
-gfColorEl.value = v.toLowerCase();
-syncStudioToEditorAndStorage(readStudioUI(), 'grayFrameColor');
-}
-};
-gfHexEl.addEventListener('input', syncGfFromHex);
-gfHexEl.addEventListener('change', syncGfFromHex);
-}
-if (!window.EyeDropper) {
-[gfEyeBtn, gfMonarchEyeBtn].forEach(b => { if (b) { b.style.display = 'none'; b.disabled = true; } });
-} else {
-if (gfEyeBtn && gfColorEl) {
-gfEyeBtn.addEventListener('click', async () => {
-try {
-const res = await new window.EyeDropper().open();
-if (res && res.sRGBHex) {
-const hex = res.sRGBHex.toLowerCase();
-gfColorEl.value = hex;
-if (gfHexEl) gfHexEl.value = hex;
-syncStudioToEditorAndStorage(readStudioUI(), 'grayFrameColor');
-}
-} catch (err) {
-if (!err || err.name !== 'AbortError') console.error(err);
-}
-});
-}
-if (gfMonarchEyeBtn && gfMonarchEl) {
-gfMonarchEyeBtn.addEventListener('click', async () => {
-try {
-const res = await new window.EyeDropper().open();
-if (res && res.sRGBHex) {
-gfMonarchEl.value = res.sRGBHex.toLowerCase();
-syncStudioToEditorAndStorage(readStudioUI(), 'grayFrameMonarchColor');
-}
-} catch (err) {
-if (!err || err.name !== 'AbortError') console.error(err);
-}
-});
-}
-}
 const toggleHighlighterBtn = document.getElementById('toggleHighlighterBtn');
 const textHighlighterPanel = document.getElementById('textHighlighterPanel');
 if (toggleHighlighterBtn && textHighlighterPanel) {
