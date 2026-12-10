@@ -4,12 +4,12 @@ document.addEventListener('DOMContentLoaded', () => {
         'enableReminder', 'enableTimer', 'enableCaseSound', 'enableTracker',
         'enableShortcuts', 'lockIgnore', 'lockPunish', 'lockTiered', 'lockShield', 'lockNotMeeting',
         'enableTag', 'enableGridTool', 'enableCustomStyle', 'enableClock', 'use24HourClock',
-        'enableWaUid', 'enableWorkingTime', 'enableWorkingVolume', 'measurementToolEnabled'
+        'enableWaUid', 'enableWorkingTime', 'enableWorkingVolume', 'measurementToolEnabled', 'enableTextHighlighter'
     ];
 
     const defaultOffIds = [
-        'enableLargeAlert', 'enableGridTool', 'enableCustomStyle', 'enableClock',
-        'use24HourClock', 'enableWaUid', 'enableWorkingTime', 'enableWorkingVolume', 'measurementToolEnabled'
+        'enableLargeAlert', 'enableCaseSound', 'enableShortcuts', 'enableCustomStyle', 'enableGridTool', 'enableClock',
+        'use24HourClock', 'measurementToolEnabled', 'enableTextHighlighter', 'enableWorkingTime', 'enableWorkingVolume'
     ];
 
     const defaultKeys = {
@@ -21,77 +21,67 @@ document.addEventListener('DOMContentLoaded', () => {
         keyScrollTop: 'w'
     };
 
-    const defaultCSS = `/* Highlight BD-GX3488 Tag */
+    const defaultCSS = `/* Optional Tag Styling */
 .tag-label, .tag-label.BD-GX3488 {
     display: inline-block !important;
     margin-top: 6px !important;
-    padding: 2px 8px !important;
-    background-color: #2CBFFF !important;
-    color: #0d1b2a !important;
-    border: 1px solid #ffffff !important;
-    font-family: 'Arial', sans-serif !important;
-    font-size: 15px !important;
+    padding: 2px 6px !important;
+    background-color: #ffca12eb !important;
+    color: #000 !important;
+    font-size: 16px !important;
     font-weight: bold !important;
     border-radius: 4px !important;
-    box-shadow: 0 0 10px rgba(44, 191, 255, 0.7) !important;
 }
 
-/* Centered "Gray Frame" Text Overlay */
 .cv-bigo-figure.gray::after, .gray::after {
-    content: "Gray Frame" !important;
+    content: "Monarch" !important;
     color: #ffffff !important;
     position: absolute !important;
     top: 50% !important;
     left: 50% !important;
     transform: translate(-50%, -50%) !important;
     text-align: center !important;
-    background-color: rgba(25, 28, 32, 0.88) !important;
-    border: 1px solid #2CBFFF !important;
-    border-radius: 6px !important;
-    padding: 3px 10px !important;
-    font-family: 'Arial', sans-serif !important;
-    font-size: 18px !important;
+    background-color: rgba(66, 66, 66, .56) !important;
+    border-radius: 4px !important;
+    padding: 1px 4px !important;
+    font-size: 22px !important;
     font-weight: bold !important;
     font-style: italic !important;
-    white-space: nowrap !important;
-    box-shadow: 0 0 12px rgba(44, 191, 255, 0.4) !important;
     z-index: 999 !important;
     pointer-events: none !important;
 }
 
-/* Smooth Transition Base */
-.cv-bigo-figure {
-    transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease !important;
+.cv-bigo-figure.gray img, .gray img {
+    border: 4px solid #70ffee59 !important;
+    border-radius: 4px !important;
 }
 
-/* Hover Lift Animation */
+.cv-bigo-figure {
+    position: relative !important;
+    border-radius: 4px !important;
+    box-shadow: 0 2px 6px #eb0e0e00 !important;
+    padding: 2px !important;
+    overflow: hidden !important;
+    transition: all 0.2s ease !important;
+    background-color: #0f0f0f75 !important;
+    border: 1px solid rgba(0, 0, 0, .99) !important;
+}
+
+/* Hover effect for interactivity */
 .cv-bigo-figure:hover {
     transform: translateY(-4px) !important;
-    border-color: #2CBFFF !important;
-    box-shadow: 0 4px 14px rgba(44, 191, 255, 0.45) !important;
-    z-index: 10 !important;
+    border-color: #fff !important;
 }
 
-/* Tap / Click Press Animation */
-.cv-bigo-figure:active {
-    transform: scale(0.92) !important;
-    border-color: #2CBFFF !important;
-}
-
-/* Gray Frame Design */
 .cv-bigo-figure.gray, .gray {
-    position: relative !important;
-    background-color: #24272b !important;
-    border: 1px solid #525860 !important;
-    border-radius: 6px !important;
-    box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.6) !important;
+    background-color: #07688e !important;
+    border: 1px solid #5598c7eb !important;
+    box-shadow: none !important;
 }
 
-.cv-bigo-figure.gray img, .gray img {
-    border: 3px solid rgba(44, 191, 255, 0.35) !important;
-    border-radius: 6px !important;
-    filter: grayscale(40%) brightness(0.8) !important;
-    opacity: 0.7 !important;
+/* Optional: Add a small animation on click */
+.cv-bigo-figure:active {
+    transform: scale(0.8) !important;
 }`;
 
     function previewSound(type, volPercent) {
@@ -147,7 +137,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     chrome.storage.local.get([
         ...toggleIds, ...Object.keys(defaultKeys),
-        'customTagText', 'customStylusCSS', 'lockDuration', 'stylusStudioSettings',
+        'customTagText', 'customStylusCSS', 'lockDuration', 'stylusStudioSettings', 'textHighlighterRules',
         'caseSoundType', 'caseSoundVolume',
         'keyReturnWa', 'customWorkingTime', 'customWorkingVolume'
     ], (result) => {
@@ -288,7 +278,7 @@ highContrast: { bgColor: '#000000', textColor: '#ffff00', borderColor: '#ffffff'
 const defaultStylusSettings = {
 targetSelector: 'tagLabels', customSelector: '.cm-tag-label',
 bgColor: '#2e343d', textColor: '#00e5ff', borderColor: '#00e5ff', glowColor: '#00e5ff',
-grayFrameColor: '#07688e', grayFrameMonarchColor: '#ffffff',
+grayFrameText: 'Monarch', grayFrameColor: '#07688e', grayFrameMonarchColor: '#ffffff',
 fontSize: 13, fontWeight: '700', letterSpacing: 0.5, borderRadius: 6, borderWidth: 1.5, paddingX: 10, glowIntensity: 6, opacity: 1
 };
             const customSelectorRow = document.getElementById('stylusCustomSelectorRow');
@@ -308,6 +298,7 @@ fontSize: 13, fontWeight: '700', letterSpacing: 0.5, borderRadius: 6, borderWidt
             borderWidth: document.getElementById('stylusBorderWidth'),
             paddingX: document.getElementById('stylusPaddingX'),
             glowIntensity: document.getElementById('stylusGlowIntensity'),
+grayFrameText: document.getElementById('customGrayFrameText'),
             opacity: document.getElementById('stylusOpacity')
         };
         const applyStudioUI = (s) => {
@@ -317,6 +308,8 @@ fontSize: 13, fontWeight: '700', letterSpacing: 0.5, borderRadius: 6, borderWidt
             if (studioInputs.bgColor) studioInputs.bgColor.value = s.bgColor;
             if (studioInputs.textColor) studioInputs.textColor.value = s.textColor;
             if (studioInputs.borderColor) studioInputs.borderColor.value = s.borderColor;
+if (studioInputs.grayFrameText) studioInputs.grayFrameText.value = s.grayFrameText !== undefined ? s.grayFrameText : 'Monarch';
+const gfHex = document.getElementById('grayFrameColorHex'); if (gfHex) gfHex.value = s.grayFrameColor || '#07688e';
             if (studioInputs.glowColor) studioInputs.glowColor.value = s.glowColor;
     if (studioInputs.grayFrameColor) studioInputs.grayFrameColor.value = s.grayFrameColor || '#07688e';
     if (studioInputs.grayFrameMonarchColor) studioInputs.grayFrameMonarchColor.value = s.grayFrameMonarchColor || '#ffffff';
@@ -355,6 +348,7 @@ fontSize: 13, fontWeight: '700', letterSpacing: 0.5, borderRadius: 6, borderWidt
             textColor: studioInputs.textColor.value,
             borderColor: studioInputs.borderColor.value,
             glowColor: studioInputs.glowColor.value,
+grayFrameText: studioInputs.grayFrameText ? studioInputs.grayFrameText.value : defaultStylusSettings.grayFrameText,
         grayFrameColor: studioInputs.grayFrameColor ? studioInputs.grayFrameColor.value : '#07688e',
         grayFrameMonarchColor: studioInputs.grayFrameMonarchColor ? studioInputs.grayFrameMonarchColor.value : '#ffffff',
             fontSize: Number(studioInputs.fontSize.value),
@@ -386,6 +380,10 @@ stylusStudioPanel.style.display = 'flex';
 const resetGrayFrameColor = document.getElementById('grayFrameColor');
 const resetGrayFrameMonarchColor = document.getElementById('grayFrameMonarchColor');
 if (resetGrayFrameColor) resetGrayFrameColor.value = defaultStylusSettings.grayFrameColor;
+const resetGrayFrameText = document.getElementById('customGrayFrameText');
+const resetGrayFrameColorHex = document.getElementById('grayFrameColorHex');
+if (resetGrayFrameText) resetGrayFrameText.value = defaultStylusSettings.grayFrameText;
+if (resetGrayFrameColorHex) resetGrayFrameColorHex.value = defaultStylusSettings.grayFrameColor;
 if (resetGrayFrameMonarchColor) resetGrayFrameMonarchColor.value = defaultStylusSettings.grayFrameMonarchColor;
 toggleCssBtn.classList.add('active');
 chrome.storage.local.set({
@@ -440,6 +438,9 @@ customStylusCSS: defaultCSS
         const monarchSel = new RegExp('(?:^|\\n)\\s*\\.cv-bigo-figure\\.gray::after,\\s*\\.gray::after\\s*\\{', 'm').test(updated) ? '.cv-bigo-figure.gray::after, .gray::after' : (new RegExp('(?:^|\\n)\\s*\\.cv-bigo-figure\\.gray::after\\s*\\{', 'm').test(updated) ? '.cv-bigo-figure.gray::after' : '.cv-bigo-figure.gray::after, .gray::after');
         updated = upsertCssRuleProperty(updated, graySel, 'background-color', bg + ' !important');
         updated = upsertCssRuleProperty(updated, monarchSel, 'color', monarch + ' !important');
+const rawText = settings.grayFrameText !== undefined ? String(settings.grayFrameText) : defaultStylusSettings.grayFrameText;
+const escapedText = rawText.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+updated = upsertCssRuleProperty(updated, monarchSel, 'content', '"' + escapedText + '" !important');
         return updated;
     };
         const initSelector = savedStudio.targetSelector === 'custom' ? ((savedStudio.customSelector || '.cm-tag-label').trim() || '.cm-tag-label') : (targetSelectorMap[savedStudio.targetSelector] || targetSelectorMap.tagLabels);
@@ -449,7 +450,7 @@ customStylusCSS: defaultCSS
           const syncStudioToEditorAndStorage = (settings, changedKey) => {
         applyStudioUI(settings);
         let updatedCSS = (cssEditor && cssEditor.value && cssEditor.value.trim()) ? cssEditor.value : defaultCSS;
-        if (changedKey === 'grayFrameColor' || changedKey === 'grayFrameMonarchColor') {
+        if( changedKey === 'grayFrameText'| | | (changedKey === 'grayFrameColor' || changedKey === 'grayFrameMonarchColor)') {
             updatedCSS = syncGrayFrameCSS(settings, updatedCSS);
         } else {
             const selector = settings.targetSelector === 'custom'
@@ -529,6 +530,403 @@ customStylusCSS: defaultCSS
         }
     });
 
+const gfColorEl = document.getElementById('grayFrameColor');
+const gfHexEl = document.getElementById('grayFrameColorHex');
+const gfMonarchEl = document.getElementById('grayFrameMonarchColor');
+const gfEyeBtn = document.getElementById('grayFrameEyedropperBtn');
+const gfMonarchEyeBtn = document.getElementById('grayFrameMonarchEyedropperBtn');
+if (gfColorEl && gfHexEl) {
+gfColorEl.addEventListener('input', () => { gfHexEl.value = gfColorEl.value; });
+gfColorEl.addEventListener('change', () => { gfHexEl.value = gfColorEl.value; });
+const syncGfFromHex = () => {
+let v = gfHexEl.value.trim();
+if (v && !v.startsWith('#')) v = '#' + v;
+if (/^#[0-9a-fA-F]{6}$/.test(v)) {
+gfColorEl.value = v.toLowerCase();
+syncStudioToEditorAndStorage(readStudioUI(), 'grayFrameColor');
+}
+};
+gfHexEl.addEventListener('input', syncGfFromHex);
+gfHexEl.addEventListener('change', syncGfFromHex);
+}
+if (!window.EyeDropper) {
+[gfEyeBtn, gfMonarchEyeBtn].forEach(b => { if (b) { b.style.display = 'none'; b.disabled = true; } });
+} else {
+if (gfEyeBtn && gfColorEl) {
+gfEyeBtn.addEventListener('click', async () => {
+try {
+const res = await new window.EyeDropper().open();
+if (res && res.sRGBHex) {
+const hex = res.sRGBHex.toLowerCase();
+gfColorEl.value = hex;
+if (gfHexEl) gfHexEl.value = hex;
+syncStudioToEditorAndStorage(readStudioUI(), 'grayFrameColor');
+}
+} catch (err) {
+if (!err || err.name !== 'AbortError') console.error(err);
+}
+});
+}
+if (gfMonarchEyeBtn && gfMonarchEl) {
+gfMonarchEyeBtn.addEventListener('click', async () => {
+try {
+const res = await new window.EyeDropper().open();
+if (res && res.sRGBHex) {
+gfMonarchEl.value = res.sRGBHex.toLowerCase();
+syncStudioToEditorAndStorage(readStudioUI(), 'grayFrameMonarchColor');
+}
+} catch (err) {
+if (!err || err.name !== 'AbortError') console.error(err);
+}
+});
+}
+}
+const toggleHighlighterBtn = document.getElementById('toggleHighlighterBtn');
+const textHighlighterPanel = document.getElementById('textHighlighterPanel');
+if (toggleHighlighterBtn && textHighlighterPanel) {
+toggleHighlighterBtn.addEventListener('click', () => {
+const isHidden = window.getComputedStyle(textHighlighterPanel).display === 'none';
+textHighlighterPanel.style.display = isHidden ? 'block' : 'none';
+toggleHighlighterBtn.classList.toggle('active', isHidden);
+});
+}
+let hlRules = Array.isArray(result.textHighlighterRules) ? result.textHighlighterRules.map(r => ({ ...r })) : [];
+let activeHlRuleId = hlRules.length > 0 ? hlRules[0].id : null;
+const hlAddRuleBtn = document.getElementById('hlAddRuleBtn');
+const hlRulesList = document.getElementById('hlRulesList');
+const hlEditorBox = document.getElementById('hlEditorBox');
+const hlTextInput = document.getElementById('hlTextInput');
+const hlRegexError = document.getElementById('hlRegexError');
+const hlEachWord = document.getElementById('hlEachWord');
+const hlCaseSensitive = document.getElementById('hlCaseSensitive');
+const hlIgnoreDiacritics = document.getElementById('hlIgnoreDiacritics');
+const hlUseRegex = document.getElementById('hlUseRegex');
+const hlAcrossElements = document.getElementById('hlAcrossElements');
+const hlPageMatchType = document.getElementById('hlPageMatchType');
+const hlPagePattern = document.getElementById('hlPagePattern');
+const hlLivePreview = document.getElementById('hlLivePreview');
+const hlBold = document.getElementById('hlBold');
+const hlItalic = document.getElementById('hlItalic');
+const hlUnderline = document.getElementById('hlUnderline');
+const hlBgColor = document.getElementById('hlBgColor');
+const hlBgColorHex = document.getElementById('hlBgColorHex');
+const hlEyedropperBtn = document.getElementById('hlEyedropperBtn');
+const saveHlRules = () => {
+chrome.storage.local.set({ textHighlighterRules: hlRules });
+};
+const getActiveHlRule = () => hlRules.find(r => r.id === activeHlRuleId) || null;
+const getContrastTextColor = (hex) => {
+if (!hex || typeof hex !== 'string') return '#000000';
+let clean = hex.replace('#', '').trim();
+if (clean.length === 3) clean = clean.split('').map(c => c + c).join('');
+if (!/^[0-9a-fA-F]{6}$/.test(clean)) return '#000000';
+const r = parseInt(clean.slice(0, 2), 16);
+const g = parseInt(clean.slice(2, 4), 16);
+const b = parseInt(clean.slice(4, 6), 16);
+const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+return lum > 0.55 ? '#000000' : '#ffffff';
+};
+const validateHlRegex = (rule) => {
+if (!hlRegexError) return;
+if (!rule || !rule.useRegex || !rule.text) {
+hlRegexError.textContent = '';
+hlRegexError.style.display = 'none';
+return;
+}
+try {
+new RegExp(rule.text, rule.caseSensitive ? 'g' : 'gi');
+hlRegexError.textContent = '';
+hlRegexError.style.display = 'none';
+} catch (err) {
+hlRegexError.textContent = err && err.message ? err.message : 'Invalid regular expression';
+hlRegexError.style.display = 'block';
+}
+};
+const updateHlLivePreview = (rule) => {
+if (!hlLivePreview) return;
+if (!rule) {
+hlLivePreview.textContent = 'Preview';
+hlLivePreview.style.backgroundColor = '#FFFF00';
+hlLivePreview.style.color = '#000000';
+hlLivePreview.style.fontWeight = 'normal';
+hlLivePreview.style.fontStyle = 'normal';
+hlLivePreview.style.textDecoration = 'none';
+return;
+}
+const bg = rule.backgroundColor || '#FFFF00';
+hlLivePreview.textContent = rule.text || 'Preview text';
+hlLivePreview.style.backgroundColor = bg;
+hlLivePreview.style.color = getContrastTextColor(bg);
+hlLivePreview.style.fontWeight = rule.bold ? 'bold' : 'normal';
+hlLivePreview.style.fontStyle = rule.italic ? 'italic' : 'normal';
+hlLivePreview.style.textDecoration = rule.underline ? 'underline' : 'none';
+};
+const setHlStyleControlState = (el, active) => {
+if (!el) return;
+if (el.type === 'checkbox') el.checked = !!active;
+else el.classList.toggle('active', !!active);
+};
+const loadHlEditor = () => {
+const rule = getActiveHlRule();
+if (hlEditorBox) hlEditorBox.style.display = rule ? 'block' : 'none';
+if (!rule) {
+validateHlRegex(null);
+updateHlLivePreview(null);
+return;
+}
+if (hlTextInput) hlTextInput.value = rule.text || '';
+if (hlEachWord) hlEachWord.checked = !!rule.eachWord;
+if (hlCaseSensitive) hlCaseSensitive.checked = !!rule.caseSensitive;
+if (hlIgnoreDiacritics) hlIgnoreDiacritics.checked = !!rule.ignoreDiacritics;
+if (hlUseRegex) hlUseRegex.checked = !!rule.useRegex;
+if (hlAcrossElements) hlAcrossElements.checked = rule.acrossElements !== false;
+if (hlPageMatchType) {
+const mt = rule.matchType || 'domain';
+const hasOpt = (val) => Array.from(hlPageMatchType.options).some(o => o.value === val);
+if (mt === 'url' && !hasOpt('url') && hasOpt('contains')) hlPageMatchType.value = 'contains';
+else if (hasOpt(mt)) hlPageMatchType.value = mt;
+}
+if (hlPagePattern) hlPagePattern.value = rule.matchValue !== undefined ? rule.matchValue : 'uhgzgnb.com';
+const bg = (rule.backgroundColor || '#FFFF00').toLowerCase();
+if (hlBgColor) hlBgColor.value = /^#[0-9a-f]{6}$/i.test(bg) ? bg : '#ffff00';
+if (hlBgColorHex) hlBgColorHex.value = rule.backgroundColor || '#FFFF00';
+setHlStyleControlState(hlBold, rule.bold);
+setHlStyleControlState(hlItalic, rule.italic);
+setHlStyleControlState(hlUnderline, rule.underline);
+validateHlRegex(rule);
+updateHlLivePreview(rule);
+};
+const closeAllHlMenus = () => {
+if (!hlRulesList) return;
+hlRulesList.querySelectorAll('.hl-rule-menu').forEach(m => { m.style.display = 'none'; });
+};
+document.addEventListener('click', (e) => {
+if (!e.target.closest || !e.target.closest('.hl-rule-menu-wrap')) closeAllHlMenus();
+});
+const renderHlRulesList = () => {
+if (!hlRulesList) return;
+hlRulesList.innerHTML = '';
+hlRules.forEach((rule) => {
+const row = document.createElement('div');
+row.className = 'hl-rule-item' + (rule.id === activeHlRuleId ? ' active' : '');
+row.style.cssText = 'display:flex;align-items:center;gap:6px;padding:4px 6px;border-radius:4px;cursor:pointer;position:relative;' + (rule.id === activeHlRuleId ? 'background:rgba(59,130,246,0.18);outline:1px solid rgba(59,130,246,0.5);' : '');
+const cb = document.createElement('input');
+cb.type = 'checkbox';
+cb.checked = rule.enabled !== false;
+cb.addEventListener('click', (e) => e.stopPropagation());
+cb.addEventListener('change', (e) => {
+rule.enabled = e.target.checked;
+saveHlRules();
+});
+const label = document.createElement('span');
+label.className = 'hl-rule-label';
+label.textContent = rule.text ? rule.text : '(Empty rule)';
+label.style.cssText = 'flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;';
+const selectRule = () => {
+activeHlRuleId = rule.id;
+renderHlRulesList();
+loadHlEditor();
+};
+label.addEventListener('click', selectRule);
+row.addEventListener('click', (e) => {
+if (e.target === cb || e.target.closest('.hl-rule-menu-wrap')) return;
+selectRule();
+});
+const menuWrap = document.createElement('div');
+menuWrap.className = 'hl-rule-menu-wrap';
+menuWrap.style.cssText = 'position:relative;';
+const menuBtn = document.createElement('button');
+menuBtn.type = 'button';
+menuBtn.textContent = '⋮';
+menuBtn.title = 'Rule actions';
+menuBtn.style.cssText = 'background:transparent;border:none;color:inherit;cursor:pointer;padding:2px 6px;font-size:14px;line-height:1;';
+const menu = document.createElement('div');
+menu.className = 'hl-rule-menu';
+menu.style.cssText = 'display:none;position:absolute;right:0;top:100%;z-index:20;background:#1e293b;border:1px solid rgba(255,255,255,0.15);border-radius:4px;min-width:96px;box-shadow:0 4px 12px rgba(0,0,0,0.4);padding:2px 0;';
+const dupBtn = document.createElement('button');
+dupBtn.type = 'button';
+dupBtn.textContent = 'Duplicate';
+dupBtn.style.cssText = 'display:block;width:100%;text-align:left;background:transparent;border:none;color:#e2e8f0;padding:5px 10px;font-size:12px;cursor:pointer;';
+dupBtn.addEventListener('click', (e) => {
+e.stopPropagation();
+const copy = { ...rule, id: 'hl_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7) };
+const idx = hlRules.findIndex(r => r.id === rule.id);
+hlRules.splice(idx + 1, 0, copy);
+activeHlRuleId = copy.id;
+saveHlRules();
+renderHlRulesList();
+loadHlEditor();
+});
+const delBtn = document.createElement('button');
+delBtn.type = 'button';
+delBtn.textContent = 'Delete';
+delBtn.style.cssText = 'display:block;width:100%;text-align:left;background:transparent;border:none;color:#f87171;padding:5px 10px;font-size:12px;cursor:pointer;';
+delBtn.addEventListener('click', (e) => {
+e.stopPropagation();
+hlRules = hlRules.filter(r => r.id !== rule.id);
+if (activeHlRuleId === rule.id) activeHlRuleId = hlRules.length > 0 ? hlRules[0].id : null;
+saveHlRules();
+renderHlRulesList();
+loadHlEditor();
+});
+menuBtn.addEventListener('click', (e) => {
+e.stopPropagation();
+const wasOpen = menu.style.display === 'block';
+closeAllHlMenus();
+menu.style.display = wasOpen ? 'none' : 'block';
+});
+menu.appendChild(dupBtn);
+menu.appendChild(delBtn);
+menuWrap.appendChild(menuBtn);
+menuWrap.appendChild(menu);
+row.appendChild(cb);
+row.appendChild(label);
+row.appendChild(menuWrap);
+hlRulesList.appendChild(row);
+});
+};
+if (hlAddRuleBtn) {
+hlAddRuleBtn.addEventListener('click', () => {
+const newRule = {
+id: 'hl_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+enabled: true,
+text: '',
+eachWord: false,
+caseSensitive: false,
+ignoreDiacritics: false,
+useRegex: false,
+acrossElements: true,
+matchType: 'domain',
+matchValue: 'uhgzgnb.com',
+backgroundColor: '#FFFF00',
+bold: false,
+italic: false,
+underline: false
+};
+hlRules.push(newRule);
+activeHlRuleId = newRule.id;
+saveHlRules();
+renderHlRulesList();
+loadHlEditor();
+if (hlTextInput) hlTextInput.focus();
+});
+}
+if (hlTextInput) {
+hlTextInput.addEventListener('input', (e) => {
+const rule = getActiveHlRule();
+if (!rule) return;
+rule.text = e.target.value;
+validateHlRegex(rule);
+updateHlLivePreview(rule);
+const activeLabel = hlRulesList && hlRulesList.querySelector('.hl-rule-item.active .hl-rule-label');
+if (activeLabel) activeLabel.textContent = rule.text ? rule.text : '(Empty rule)';
+saveHlRules();
+});
+}
+const bindHlBool = (el, prop, revalidate) => {
+if (!el) return;
+el.addEventListener('change', (e) => {
+const rule = getActiveHlRule();
+if (!rule) return;
+rule[prop] = e.target.checked;
+if (revalidate) validateHlRegex(rule);
+saveHlRules();
+});
+};
+bindHlBool(hlEachWord, 'eachWord', false);
+bindHlBool(hlCaseSensitive, 'caseSensitive', true);
+bindHlBool(hlIgnoreDiacritics, 'ignoreDiacritics', false);
+bindHlBool(hlUseRegex, 'useRegex', true);
+bindHlBool(hlAcrossElements, 'acrossElements', false);
+if (hlPageMatchType) {
+hlPageMatchType.addEventListener('change', (e) => {
+const rule = getActiveHlRule();
+if (!rule) return;
+const raw = e.target.value;
+rule.matchType = raw === 'contains' ? 'url' : raw;
+saveHlRules();
+});
+}
+if (hlPagePattern) {
+hlPagePattern.addEventListener('input', (e) => {
+const rule = getActiveHlRule();
+if (!rule) return;
+rule.matchValue = e.target.value;
+saveHlRules();
+});
+}
+const bindHlStyle = (el, prop) => {
+if (!el) return;
+const evt = el.type === 'checkbox' ? 'change' : 'click';
+el.addEventListener(evt, () => {
+const rule = getActiveHlRule();
+if (!rule) return;
+rule[prop] = el.type === 'checkbox' ? el.checked : !rule[prop];
+setHlStyleControlState(el, rule[prop]);
+updateHlLivePreview(rule);
+saveHlRules();
+});
+};
+bindHlStyle(hlBold, 'bold');
+bindHlStyle(hlItalic, 'italic');
+bindHlStyle(hlUnderline, 'underline');
+if (hlBgColor) {
+const onHlColorPicker = () => {
+const rule = getActiveHlRule();
+if (!rule) return;
+const hex = hlBgColor.value.toUpperCase();
+rule.backgroundColor = hex;
+if (hlBgColorHex) hlBgColorHex.value = hex;
+updateHlLivePreview(rule);
+saveHlRules();
+};
+hlBgColor.addEventListener('input', onHlColorPicker);
+hlBgColor.addEventListener('change', onHlColorPicker);
+}
+if (hlBgColorHex) {
+const onHlColorHex = () => {
+const rule = getActiveHlRule();
+if (!rule) return;
+let v = hlBgColorHex.value.trim();
+if (v && !v.startsWith('#')) v = '#' + v;
+if (/^#[0-9a-fA-F]{6}$/.test(v)) {
+const hex = v.toUpperCase();
+rule.backgroundColor = hex;
+if (hlBgColor) hlBgColor.value = hex.toLowerCase();
+updateHlLivePreview(rule);
+saveHlRules();
+}
+};
+hlBgColorHex.addEventListener('input', onHlColorHex);
+hlBgColorHex.addEventListener('change', onHlColorHex);
+}
+if (hlEyedropperBtn) {
+if (!window.EyeDropper) {
+hlEyedropperBtn.style.display = 'none';
+hlEyedropperBtn.disabled = true;
+} else {
+hlEyedropperBtn.addEventListener('click', async () => {
+try {
+const res = await new window.EyeDropper().open();
+if (res && res.sRGBHex) {
+const rule = getActiveHlRule();
+if (!rule) return;
+const hex = res.sRGBHex.toUpperCase();
+rule.backgroundColor = hex;
+if (hlBgColor) hlBgColor.value = hex.toLowerCase();
+if (hlBgColorHex) hlBgColorHex.value = hex;
+updateHlLivePreview(rule);
+saveHlRules();
+}
+} catch (err) {
+if (!err || err.name !== 'AbortError') console.error(err);
+}
+});
+}
+}
+renderHlRulesList();
+loadHlEditor();
+});
     toggleIds.forEach(id => {
         const el = document.getElementById(id);
         if (el) {
