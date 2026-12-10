@@ -41,7 +41,7 @@ VISUAL TOOLS, CUSTOMIZATION & METRICS
 - Rotatable 9-Grid (`grid_tool.js`): Draggable and rotatable 9-grid overlay for inspecting image/video composition.
 - Digital Clock & 24-Hour Format (`digital_clock.js`): Floating digital clock overlay with an optional 24-Hour Format toggle.
 - Tag Injector & Global OSS Metrics / Watermark (`inject_watermark.js`): Inject custom tags and global-oss metrics/watermark overlays onto the workspace.
-- Measurement Tool (Alt+A) (`js/measurement_tool.js`, `css/measurement_tool.css`): Interactive image overlay for drawing outer/inner bounding boxes with live area ratio telemetry (Rect mode, hotkey `1`) and horizontal guide lines with reduced fraction/percentage badges (Line mode, hotkey `2`). Toggle with `Alt+A` or via the popup menu, clear with `Del`, and close with `Esc`.
+- Measurement Tool (Alt+A) (`measurement_tool.js`, `measurement_tool.css`): Interactive image overlay for drawing outer/inner bounding boxes with live area ratio telemetry (Rect mode, hotkey `1`) and horizontal guide lines with reduced fraction/percentage badges (Line mode, hotkey `2`). Toggle with `Alt+A` or via the popup menu, clear with `Del`, and close with `Esc`.
 
 --------------------------------------------------------------------
 TROUBLESHOOTING
