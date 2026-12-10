@@ -441,7 +441,7 @@ customStylusCSS: defaultCSS
         updated = upsertCssRuleProperty(updated, graySel, 'background-color', bg + ' !important');
         updated = upsertCssRuleProperty(updated, monarchSel, 'color', monarch + ' !important');
         return updated;
-    };}
+    };
         const initSelector = savedStudio.targetSelector === 'custom' ? ((savedStudio.customSelector || '.cm-tag-label').trim() || '.cm-tag-label') : (targetSelectorMap[savedStudio.targetSelector] || targetSelectorMap.tagLabels);
         const initialCSS = result.customStylusCSS !== undefined ? result.customStylusCSS : syncGrayFrameCSS(savedStudio, upsertCssRule(defaultCSS, initSelector, generateStudioCSS(savedStudio)));
         cssEditor.value = initialCSS;
