@@ -2,7 +2,7 @@
     'use strict';
 
     let isTimerEnabled = true;
-    let isCaseSoundEnabled = true;
+    let isCaseSoundEnabled = false;
     let caseSoundType = 'chime';
     let caseSoundVolume = 70;
     let isTrackerEnabled = true;
@@ -100,14 +100,14 @@
 
     chrome.storage.local.get({ 
         enableTimer: true, 
-        enableCaseSound: true, 
+        enableCaseSound: false, 
         caseSoundType: 'chime',
         caseSoundVolume: 70,
         enableTracker: true, 
         customTagText: 'BD-GX3488' 
     }, (res) => { 
         isTimerEnabled = res.enableTimer; 
-        isCaseSoundEnabled = res.enableCaseSound;
+        isCaseSoundEnabled = res.enableCaseSound === true;
         caseSoundType = res.caseSoundType || 'chime';
         caseSoundVolume = res.caseSoundVolume !== undefined ? res.caseSoundVolume : 70;
         isTrackerEnabled = res.enableTracker;
@@ -118,7 +118,7 @@
     
     chrome.storage.onChanged.addListener((changes) => {
         if (changes.enableTimer) { isTimerEnabled = changes.enableTimer.newValue; toggleUI(); }
-        if (changes.enableCaseSound) { isCaseSoundEnabled = changes.enableCaseSound.newValue; }
+        if (changes.enableCaseSound) { isCaseSoundEnabled = changes.enableCaseSound.newValue === true; }
         if (changes.caseSoundType) { caseSoundType = changes.caseSoundType.newValue; }
         if (changes.caseSoundVolume) { caseSoundVolume = changes.caseSoundVolume.newValue; }
         if (changes.enableTracker) { isTrackerEnabled = changes.enableTracker.newValue; updateSummary(); }
