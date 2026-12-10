@@ -71,7 +71,7 @@
         "https://*.zmqdez.com/*",
         "https://*.uhgzgnb.com/*"
       ],
-      "css": ["css/measurement_tool.css"],
+      "css": ["measurement_tool.css"],
       "js": [
         "gray_frame.js",
         "ig_3sec_block.js",
@@ -85,7 +85,7 @@
         "redline_alert.js",
         "audit_uid.js",
         "audit_data_override.js",
-        "js/measurement_tool.js"
+        "measurement_tool.js"
       ],
       "run_at": "document_idle"
     },
