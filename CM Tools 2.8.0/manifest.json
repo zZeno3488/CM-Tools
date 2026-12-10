@@ -109,6 +109,16 @@
         "whatsapp_uid.js"
       ],
       "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ],
+      "js": [
+        "text_highlighter.js"
+      ],
+      "run_at": "document_idle"
     }
   ],
   "web_accessible_resources": [
