@@ -1,80 +1,58 @@
 (() => {
-  const HANDLE_SIZE = 7;
+  "use strict";
+
   const MODES = {
     RECT: "RECT",
-    LINE: "LINE",
+    LINE: "LINE"
   };
+
+  const HANDLE_RADIUS = 5;
+  const HANDLE_HIT_RADIUS = 10;
+  const LINE_DEFAULT_WIDTH = 160;
+  const LINE_HIT_TOLERANCE = 9;
+  const MIN_RECT_SIZE = 10;
+  const MIN_LINE_WIDTH = 20;
+  const DRAG_THRESHOLD = 3;
+  const CLEAN_DENOMS = [2, 3, 4, 5, 6, 8, 9, 10, 12];
 
   const state = {
     isActivated: true,
     enabled: false,
     mounted: false,
     mode: MODES.RECT,
-    activeImg: null,
-    hostWrapper: null,
+    host: null,
     canvas: null,
     ctx: null,
     badgeLayer: null,
     controlPanel: null,
     telemetryCard: null,
-    resizeObserver: null,
-    outerRect: null,
-    innerRect: null,
-    interaction: null,
+    statusPill: null,
+    statusBanner: null,
+    btnRect: null,
+    btnLine: null,
+    btnClear: null,
+    telemetryBody: null,
+    telemetryFooter: null,
+    rects: [],
+    selectedRectId: null,
     lines: [],
-    hoverY: null,
+    selectedLineId: null,
+    nextId: 1,
+    interaction: null,
+    panelPos: null,
+    panelDrag: null,
+    dpr: 1,
+    vw: 0,
+    vh: 0
   };
 
-  function syncStorageState() {
-    chrome.storage.local.get(["isActivated", "measurementToolEnabled"], (res) => {
-      const licenseOk = res.isActivated !== false;
-      const toolOn = res.measurementToolEnabled === true;
-
-      state.isActivated = licenseOk;
-      const shouldMount = licenseOk && toolOn;
-
-      if (shouldMount && !state.mounted) {
-        state.enabled = true;
-        mountMeasurementTool();
-      } else if (!shouldMount && state.mounted) {
-        state.enabled = false;
-        unmountMeasurementTool();
-      }
-    });
-  }
-
-  chrome.storage.onChanged.addListener((changes, area) => {
-    if (area === "local" && (changes.isActivated || changes.measurementToolEnabled)) {
-      syncStorageState();
-    }
-  });
-
-  function normalizeRect(x1, y1, x2, y2) {
-    return {
-      x: Math.min(x1, x2),
-      y: Math.min(y1, y2),
-      w: Math.abs(x2 - x1),
-      h: Math.abs(y2 - y1),
-    };
-  }
-
-  function clampRectToBounds(rect, bounds) {
-    if (!bounds) return rect;
-    const x = Math.max(bounds.x, Math.min(rect.x, bounds.x + bounds.w));
-    const y = Math.max(bounds.y, Math.min(rect.y, bounds.y + bounds.h));
-    const maxW = bounds.x + bounds.w - x;
-    const maxH = bounds.y + bounds.h - y;
-    return {
-      x,
-      y,
-      w: Math.max(0, Math.min(rect.w, maxW)),
-      h: Math.max(0, Math.min(rect.h, maxH)),
-    };
+  function clamp(val, min, max) {
+    return Math.max(min, Math.min(max, val));
   }
 
   function gcd(a, b) {
-    let x = Math.abs(Math.round(a));
-    let y = Math.abs(Math.round(b));
+    let x = Math.abs(a);
+    let y = Math.abs(b);
     while (y !== 0) {
       const t = y;
       y = x % y;
@@ -83,579 +61,1121 @@
     return x || 1;
   }
 
-  function reduceToSimpleFraction(gapPx, totalSpanPx) {
-    if (totalSpanPx <= 0 || gapPx <= 0) return "0/1";
-    const ratio = gapPx / totalSpanPx;
+  function formatArea(area) {
+    const rounded = Math.round(area);
+    if (rounded >= 1000) {
+      return (rounded / 1000).toFixed(1) + "k px\u00B2";
+    }
+    return rounded + " px\u00B2";
+  }
 
-    let bestNum = 1;
-    let bestDen = 1;
-    let minError = Infinity;
+  function isEditableTarget(target) {
+    if (!target || !(target instanceof Element)) return false;
+    const tag = target.tagName;
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return true;
+    if (target.isContentEditable) return true;
+    return Boolean(target.closest("input, textarea, select, [contenteditable='true'], [contenteditable='']"));
+  }
 
-    for (let den = 1; den <= 12; den++) {
-      const num = Math.round(ratio * den);
-      if (num <= 0) continue;
-      const err = Math.abs(ratio - num / den);
-      if (err < minError) {
-        minError = err;
-        bestNum = num;
-        bestDen = den;
+  function hasChromeStorage() {
+    return typeof chrome !== "undefined" && chrome.storage && chrome.storage.local;
+  }
+
+  function syncFromStorage() {
+    if (!hasChromeStorage()) return;
+    chrome.storage.local.get(["isActivated", "measurementToolEnabled"], (res) => {
+      if (chrome.runtime && chrome.runtime.lastError) return;
+      applyStorageState(res.isActivated, res.measurementToolEnabled);
+    });
+  }
+
+  function applyStorageState(isActivated, measurementToolEnabled) {
+    state.isActivated = isActivated !== false;
+    state.enabled = measurementToolEnabled === true;
+    if (state.isActivated && state.enabled) {
+      mount();
+    } else {
+      unmount();
+    }
+  }
+
+  function handleKeyDown(e) {
+    const key = e.key || "";
+    if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && key.toLowerCase() === "a") {
+      if (state.isActivated === false) return;
+      e.preventDefault();
+      e.stopPropagation();
+      e.stopImmediatePropagation();
+      if (hasChromeStorage()) {
+        chrome.storage.local.set({ measurementToolEnabled: !state.enabled });
+      }
+      return;
+    }
+
+    if (!state.mounted) return;
+
+    if (key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
+      e.stopImmediatePropagation();
+      if (hasChromeStorage()) {
+        chrome.storage.local.set({ measurementToolEnabled: false });
+      }
+      return;
+    }
+
+    if (isEditableTarget(e.target)) return;
+
+    if (!e.altKey && !e.ctrlKey && !e.metaKey) {
+      if (key === "1") {
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+        setMode(MODES.RECT);
+        return;
+      }
+      if (key === "2") {
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+        setMode(MODES.LINE);
+        return;
+      }
+      if (key === "Delete" || key === "Backspace") {
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+        deleteSelectedOrLatest();
       }
     }
+  }
 
-    if (minError <= 0.025) {
-      const divisor = gcd(bestNum, bestDen);
-      return `${bestNum / divisor}/${bestDen / divisor}`;
+  function setMode(mode) {
+    if (state.mode === mode) return;
+    state.mode = mode;
+    state.interaction = null;
+    if (state.canvas) state.canvas.style.cursor = "crosshair";
+    updateUI();
+    render();
+  }
+
+  function clearActiveMode() {
+    state.interaction = null;
+    if (state.mode === MODES.RECT) {
+      state.rects = [];
+      state.selectedRectId = null;
+    } else {
+      state.lines = [];
+      state.selectedLineId = null;
     }
-
-    const scaledNum = Math.round(ratio * 100);
-    const divisor = gcd(scaledNum, 100);
-    return `${scaledNum / divisor}/${100 / divisor}`;
+    updateUI();
+    render();
   }
 
-  function findTargetImage() {
-    const candidates = Array.from(document.querySelectorAll(".ant-image-img, .cv-bigo-figure img, img"));
-    const visible = candidates.filter((img) => {
-      const rect = img.getBoundingClientRect();
-      return rect.width >= 60 && rect.height >= 60;
-    });
-
-    const antImg = visible.find((el) => el.classList.contains("ant-image-img"));
-    return antImg || visible[0] || null;
-  }
-
-  function getCanvasCoords(e) {
-    if (!state.canvas) return { x: 0, y: 0 };
-    const rect = state.canvas.getBoundingClientRect();
-    return {
-      x: Math.max(0, Math.min(e.clientX - rect.left, rect.width)),
-      y: Math.max(0, Math.min(e.clientY - rect.top, rect.height)),
-    };
-  }
-
-  function syncCanvasDimensions() {
-    if (!state.canvas || !state.hostWrapper) return;
-    const rect = state.hostWrapper.getBoundingClientRect();
-    const dpr = window.devicePixelRatio || 1;
-
-    const cssWidth = Math.max(1, Math.round(rect.width));
-    const cssHeight = Math.max(1, Math.round(rect.height));
-
-    if (state.canvas.width !== Math.round(cssWidth * dpr) || state.canvas.height !== Math.round(cssHeight * dpr)) {
-      state.canvas.width = Math.round(cssWidth * dpr);
-      state.canvas.height = Math.round(cssHeight * dpr);
-      state.ctx = state.canvas.getContext("2d");
-      state.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  function deleteSelectedOrLatest() {
+    if (state.mode === MODES.RECT) {
+      if (state.rects.length === 0) return;
+      if (state.selectedRectId !== null) {
+        state.rects = state.rects.filter((r) => r.id !== state.selectedRectId);
+        state.selectedRectId = null;
+      } else {
+        state.rects.pop();
+      }
+    } else {
+      if (state.lines.length === 0) return;
+      if (state.selectedLineId !== null) {
+        state.lines = state.lines.filter((l) => l.id !== state.selectedLineId);
+        state.selectedLineId = null;
+      } else {
+        state.lines.pop();
+      }
     }
-    renderCanvas();
-    renderLineBadges();
+    updateUI();
+    render();
   }
 
-  function getInnerHandles(rect) {
-    if (!rect || rect.w <= 0 || rect.h <= 0) return [];
+  function getRectArea(rect) {
+    return Math.max(0, rect.w) * Math.max(0, rect.h);
+  }
+
+  function getClassifiedRects() {
+    if (state.rects.length === 0) {
+      return { outer: null, inner: null };
+    }
+    if (state.rects.length === 1) {
+      return { outer: state.rects[0], inner: null };
+    }
+    const [a, b] = state.rects;
+    if (getRectArea(a) >= getRectArea(b)) {
+      return { outer: a, inner: b };
+    }
+    return { outer: b, inner: a };
+  }
+
+  function getRectHandles(r) {
+    const mx = r.x + r.w / 2;
+    const my = r.y + r.h / 2;
     return [
-      { name: "nw", x: rect.x, y: rect.y },
-      { name: "ne", x: rect.x + rect.w, y: rect.y },
-      { name: "se", x: rect.x + rect.w, y: rect.y + rect.h },
-      { name: "sw", x: rect.x, y: rect.y + rect.h },
+      { name: "nw", x: r.x, y: r.y, cursor: "nwse-resize" },
+      { name: "n", x: mx, y: r.y, cursor: "ns-resize" },
+      { name: "ne", x: r.x + r.w, y: r.y, cursor: "nesw-resize" },
+      { name: "e", x: r.x + r.w, y: my, cursor: "ew-resize" },
+      { name: "se", x: r.x + r.w, y: r.y + r.h, cursor: "nwse-resize" },
+      { name: "s", x: mx, y: r.y + r.h, cursor: "ns-resize" },
+      { name: "sw", x: r.x, y: r.y + r.h, cursor: "nesw-resize" },
+      { name: "w", x: r.x, y: my, cursor: "ew-resize" }
     ];
   }
 
-  function hitTestInnerHandle(x, y) {
-    if (!state.innerRect) return null;
-    const handles = getInnerHandles(state.innerRect);
-    for (const h of handles) {
-      if (Math.abs(x - h.x) <= HANDLE_SIZE + 2 && Math.abs(y - h.y) <= HANDLE_SIZE + 2) {
-        return h.name;
+  function hitTestRectHandle(rect, px, py) {
+    const handles = getRectHandles(rect);
+    for (let i = 0; i < handles.length; i += 1) {
+      const h = handles[i];
+      if (Math.abs(px - h.x) <= HANDLE_HIT_RADIUS && Math.abs(py - h.y) <= HANDLE_HIT_RADIUS) {
+        return h;
       }
     }
     return null;
   }
 
-  function renderCanvas() {
-    if (!state.ctx || !state.canvas) return;
-    const ctx = state.ctx;
-    const width = state.canvas.clientWidth;
-    const height = state.canvas.clientHeight;
-
-    ctx.clearRect(0, 0, width, height);
-
-    if (state.outerRect && state.outerRect.w > 0 && state.outerRect.h > 0) {
-      const { x, y, w, h } = state.outerRect;
-      ctx.save();
-      ctx.fillStyle = "rgba(44, 191, 255, 0.08)";
-      ctx.strokeStyle = "#2CBFFF";
-      ctx.lineWidth = 2;
-      ctx.setLineDash([6, 4]);
-      ctx.fillRect(x, y, w, h);
-      ctx.strokeRect(x, y, w, h);
-
-      ctx.setLineDash([]);
-      ctx.fillStyle = "rgba(13, 27, 42, 0.92)";
-      ctx.fillRect(x, Math.max(0, y - 17), 92, 16);
-      ctx.strokeStyle = "#2CBFFF";
-      ctx.lineWidth = 1;
-      ctx.strokeRect(x, Math.max(0, y - 17), 92, 16);
-      ctx.fillStyle = "#2CBFFF";
-      ctx.font = "bold 10px Consolas, monospace";
-      ctx.fillText(`OUTER ${Math.round(w)}×${Math.round(h)}`, x + 5, Math.max(11, y - 5));
-      ctx.restore();
-    }
-
-    if (state.innerRect && state.innerRect.w > 0 && state.innerRect.h > 0) {
-      const { x, y, w, h } = state.innerRect;
-      ctx.save();
-      ctx.fillStyle = "rgba(0, 229, 255, 0.22)";
-      ctx.strokeStyle = "#00e5ff";
-      ctx.lineWidth = 2;
-      ctx.setLineDash([]);
-      ctx.fillRect(x, y, w, h);
-      ctx.strokeRect(x, y, w, h);
-
-      const handles = getInnerHandles(state.innerRect);
-      handles.forEach((pt) => {
-        ctx.fillStyle = "#0d1b2a";
-        ctx.strokeStyle = "#00e5ff";
-        ctx.lineWidth = 1.5;
-        ctx.fillRect(pt.x - HANDLE_SIZE / 2, pt.y - HANDLE_SIZE / 2, HANDLE_SIZE, HANDLE_SIZE);
-        ctx.strokeRect(pt.x - HANDLE_SIZE / 2, pt.y - HANDLE_SIZE / 2, HANDLE_SIZE, HANDLE_SIZE);
-      });
-      ctx.restore();
-    }
-
-    if (state.lines.length > 0) {
-      ctx.save();
-      ctx.strokeStyle = "#2CBFFF";
-      ctx.lineWidth = 2;
-      ctx.setLineDash([]);
-
-      state.lines.forEach((yCoord, idx) => {
-        const y = Math.round(yCoord) + 0.5;
-        ctx.beginPath();
-        ctx.moveTo(0, y);
-        ctx.lineTo(width, y);
-        ctx.stroke();
-
-        ctx.fillStyle = "#2CBFFF";
-        ctx.fillRect(4, y - 9, 24, 14);
-        ctx.fillStyle = "#0d1b2a";
-        ctx.font = "bold 10px Consolas, monospace";
-        ctx.fillText(`L${idx + 1}`, 7, y + 2);
-      });
-      ctx.restore();
-    }
-
-    if (state.mode === MODES.LINE && state.hoverY !== null) {
-      ctx.save();
-      ctx.strokeStyle = "rgba(44, 191, 255, 0.55)";
-      ctx.lineWidth = 1.5;
-      ctx.setLineDash([4, 4]);
-      ctx.beginPath();
-      ctx.moveTo(0, state.hoverY);
-      ctx.lineTo(width, state.hoverY);
-      ctx.stroke();
-      ctx.restore();
-    }
+  function isPointInRect(rect, px, py) {
+    return px >= rect.x && px <= rect.x + rect.w && py >= rect.y && py <= rect.y + rect.h;
   }
 
-  function renderLineBadges() {
-    if (!state.badgeLayer || !state.canvas) return;
-    state.badgeLayer.innerHTML = "";
-
-    if (state.lines.length < 2) return;
-
-    const sorted = [...state.lines].sort((a, b) => a - b);
-    const totalSpan = sorted[sorted.length - 1] - sorted[0];
-    if (totalSpan <= 0) return;
-
-    for (let i = 0; i < sorted.length - 1; i++) {
-      const y1 = sorted[i];
-      const y2 = sorted[i + 1];
-      const gap = y2 - y1;
-      if (gap < 2) continue;
-
-      const midY = y1 + gap / 2;
-      const fractionStr = reduceToSimpleFraction(gap, totalSpan);
-      const pctStr = ((gap / totalSpan) * 100).toFixed(1);
-
-      const badge = document.createElement("div");
-      badge.className = "cm-fraction-badge";
-      badge.style.top = `${midY}px`;
-      badge.textContent = `${fractionStr} (${Math.round(gap)}px • ${pctStr}%)`;
-      state.badgeLayer.appendChild(badge);
+  function findRectAtPoint(px, py) {
+    if (state.selectedRectId !== null) {
+      const sel = state.rects.find((r) => r.id === state.selectedRectId);
+      if (sel && isPointInRect(sel, px, py)) return sel;
     }
+    const { inner, outer } = getClassifiedRects();
+    if (inner && isPointInRect(inner, px, py)) return inner;
+    if (outer && isPointInRect(outer, px, py)) return outer;
+    return null;
   }
 
-  function updateTelemetryCard() {
-    if (!state.telemetryCard) return;
+  function reduceToCleanFraction(ratio) {
+    const clamped = clamp(ratio, 0, 1);
+    if (clamped <= 0.0001) return { num: 0, den: 1 };
+    if (clamped >= 0.9999) return { num: 1, den: 1 };
 
-    const outerW = state.outerRect ? Math.round(state.outerRect.w) : 0;
-    const outerH = state.outerRect ? Math.round(state.outerRect.h) : 0;
-    const outerArea = outerW * outerH;
-
-    const innerW = state.innerRect ? Math.round(state.innerRect.w) : 0;
-    const innerH = state.innerRect ? Math.round(state.innerRect.h) : 0;
-    const innerArea = innerW * innerH;
-
-    const ratioPct = outerArea > 0 ? ((innerArea / outerArea) * 100).toFixed(2) : "0.00";
-
-    const outerEl = state.telemetryCard.querySelector("#cm-tele-outer");
-    const innerEl = state.telemetryCard.querySelector("#cm-tele-inner");
-    const linesEl = state.telemetryCard.querySelector("#cm-tele-lines");
-    const ratioEl = state.telemetryCard.querySelector("#cm-tele-ratio");
-
-    if (outerEl) {
-      outerEl.textContent = outerArea > 0 ? `${outerW}×${outerH} (${outerArea.toLocaleString()} px²)` : "Not drawn";
-    }
-    if (innerEl) {
-      innerEl.textContent = innerArea > 0 ? `${innerW}×${innerH} (${innerArea.toLocaleString()} px²)` : "Not drawn";
-    }
-    if (linesEl) {
-      linesEl.textContent = `${state.lines.length} line${state.lines.length === 1 ? "" : "s"}`;
-    }
-    if (ratioEl) {
-      ratioEl.textContent = `${ratioPct}%`;
-    }
-  }
-
-  function onCanvasMouseDown(e) {
-    if (e.button !== 0) return;
-    e.preventDefault();
-    e.stopPropagation();
-
-    const { x, y } = getCanvasCoords(e);
-
-    if (state.mode === MODES.LINE) {
-      state.lines.push(y);
-      state.lines.sort((a, b) => a - b);
-      renderCanvas();
-      renderLineBadges();
-      updateTelemetryCard();
-      return;
-    }
-
-    const handle = hitTestInnerHandle(x, y);
-    if (handle && state.innerRect) {
-      state.interaction = {
-        type: "resize-inner",
-        handle,
-        initialRect: { ...state.innerRect },
-      };
-      return;
-    }
-
-    if (!state.outerRect || state.outerRect.w < 5 || state.outerRect.h < 5 || e.shiftKey) {
-      state.outerRect = { x, y, w: 0, h: 0 };
-      state.innerRect = null;
-      state.interaction = {
-        type: "draw-outer",
-        startX: x,
-        startY: y,
-      };
-      updateTelemetryCard();
-      renderCanvas();
-      return;
-    }
-
-    const clampedStart = {
-      x: Math.max(state.outerRect.x, Math.min(x, state.outerRect.x + state.outerRect.w)),
-      y: Math.max(state.outerRect.y, Math.min(y, state.outerRect.y + state.outerRect.h)),
-    };
-    state.innerRect = { x: clampedStart.x, y: clampedStart.y, w: 0, h: 0 };
-    state.interaction = {
-      type: "draw-inner",
-      startX: clampedStart.x,
-      startY: clampedStart.y,
-    };
-    updateTelemetryCard();
-    renderCanvas();
-  }
-
-  function onWindowMouseMove(e) {
-    if (!state.mounted || !state.canvas) return;
-    const { x, y } = getCanvasCoords(e);
-
-    if (state.mode === MODES.LINE && !state.interaction) {
-      state.hoverY = y;
-      renderCanvas();
-      return;
-    }
-
-    if (!state.interaction) {
-      const handle = hitTestInnerHandle(x, y);
-      if (handle === "nw" || handle === "se") {
-        state.canvas.style.cursor = "nwse-resize";
-      } else if (handle === "ne" || handle === "sw") {
-        state.canvas.style.cursor = "nesw-resize";
-      } else {
-        state.canvas.style.cursor = "crosshair";
+    let best = null;
+    for (let i = 0; i < CLEAN_DENOMS.length; i += 1) {
+      const d = CLEAN_DENOMS[i];
+      const n = Math.round(clamped * d);
+      if (n <= 0 || n >= d) continue;
+      const err = Math.abs(clamped - n / d);
+      if (err <= 0.015) {
+        const g = gcd(n, d);
+        const rn = n / g;
+        const rd = d / g;
+        if (!best || err < best.err - 1e-9 || (Math.abs(err - best.err) <= 1e-9 && rd < best.den)) {
+          best = { num: rn, den: rd, err };
+        }
       }
-      return;
     }
-
-    if (state.interaction.type === "draw-outer") {
-      state.outerRect = normalizeRect(state.interaction.startX, state.interaction.startY, x, y);
-      renderCanvas();
-      updateTelemetryCard();
-    } else if (state.interaction.type === "draw-inner") {
-      const rawRect = normalizeRect(state.interaction.startX, state.interaction.startY, x, y);
-      state.innerRect = clampRectToBounds(rawRect, state.outerRect);
-      renderCanvas();
-      updateTelemetryCard();
-    } else if (state.interaction.type === "resize-inner") {
-      const init = state.interaction.initialRect;
-      let x1 = init.x;
-      let y1 = init.y;
-      let x2 = init.x + init.w;
-      let y2 = init.y + init.h;
-
-      const h = state.interaction.handle;
-      if (h.includes("n")) y1 = y;
-      if (h.includes("s")) y2 = y;
-      if (h.includes("w")) x1 = x;
-      if (h.includes("e")) x2 = x;
-
-      const resized = normalizeRect(x1, y1, x2, y2);
-      state.innerRect = clampRectToBounds(resized, state.outerRect);
-      renderCanvas();
-      updateTelemetryCard();
+    if (best) {
+      return { num: best.num, den: best.den };
     }
+    const n100 = Math.round(clamped * 100);
+    const g100 = gcd(n100, 100);
+    return { num: n100 / g100, den: 100 / g100 };
   }
 
-  function onWindowMouseUp() {
-    if (state.interaction) {
-      state.interaction = null;
-      renderCanvas();
-      updateTelemetryCard();
-    }
+  function getSortedLines() {
+    return state.lines.slice().sort((a, b) => a.y - b.y);
   }
 
-  function setMode(newMode) {
-    state.mode = newMode;
-    state.hoverY = null;
-    if (state.controlPanel) {
-      const rectBtn = state.controlPanel.querySelector("#cm-btn-rect");
-      const lineBtn = state.controlPanel.querySelector("#cm-btn-line");
-      if (rectBtn) rectBtn.classList.toggle("active", newMode === MODES.RECT);
-      if (lineBtn) lineBtn.classList.toggle("active", newMode === MODES.LINE);
-    }
-    renderCanvas();
+  function hitTestLineHandle(line, px, py) {
+    if (Math.hypot(px - line.x1, py - line.y) <= HANDLE_HIT_RADIUS) return "left";
+    if (Math.hypot(px - line.x2, py - line.y) <= HANDLE_HIT_RADIUS) return "right";
+    return null;
   }
 
-  function clearAllDrawings() {
-    state.outerRect = null;
-    state.innerRect = null;
-    state.lines = [];
-    state.interaction = null;
-    renderCanvas();
-    renderLineBadges();
-    updateTelemetryCard();
+  function findLineAtPoint(px, py) {
+    if (state.selectedLineId !== null) {
+      const sel = state.lines.find((l) => l.id === state.selectedLineId);
+      if (sel && Math.abs(py - sel.y) <= LINE_HIT_TOLERANCE && px >= sel.x1 - 4 && px <= sel.x2 + 4) {
+        return sel;
+      }
+    }
+    for (let i = state.lines.length - 1; i >= 0; i -= 1) {
+      const l = state.lines[i];
+      if (Math.abs(py - l.y) <= LINE_HIT_TOLERANCE && px >= l.x1 - 4 && px <= l.x2 + 4) {
+        return l;
+      }
+    }
+    return null;
   }
 
-  function attachCanvasToImage(imgElement) {
-    if (!imgElement) return;
-    const wrapper = imgElement.parentElement;
-    if (!wrapper) return;
+  function createRulerIconSvg() {
+    const ns = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("width", "16");
+    svg.setAttribute("height", "16");
+    svg.setAttribute("fill", "none");
+    svg.setAttribute("stroke", "currentColor");
+    svg.setAttribute("stroke-width", "2");
+    svg.setAttribute("stroke-linecap", "round");
+    svg.setAttribute("stroke-linejoin", "round");
 
-    if (state.hostWrapper && state.hostWrapper !== wrapper) {
-      if (state.canvas && state.canvas.parentNode) state.canvas.remove();
-      if (state.badgeLayer && state.badgeLayer.parentNode) state.badgeLayer.remove();
-      if (state.resizeObserver) state.resizeObserver.disconnect();
+    const rect = document.createElementNS(ns, "rect");
+    rect.setAttribute("x", "3");
+    rect.setAttribute("y", "6");
+    rect.setAttribute("width", "18");
+    rect.setAttribute("height", "12");
+    rect.setAttribute("rx", "2");
+    svg.appendChild(rect);
+
+    const ticks = [7, 11, 15, 19];
+    for (let i = 0; i < ticks.length; i += 1) {
+      const line = document.createElementNS(ns, "line");
+      line.setAttribute("x1", String(ticks[i]));
+      line.setAttribute("y1", "6");
+      line.setAttribute("x2", String(ticks[i]));
+      line.setAttribute("y2", i % 2 === 0 ? "11" : "9");
+      svg.appendChild(line);
     }
-
-    state.activeImg = imgElement;
-    state.hostWrapper = wrapper;
-    wrapper.classList.add("cm-measure-host");
-
-    if (!state.canvas) {
-      state.canvas = document.createElement("canvas");
-      state.canvas.className = "cm-measure-canvas";
-      state.canvas.addEventListener("mousedown", onCanvasMouseDown);
-      state.canvas.addEventListener("mouseleave", () => {
-        state.hoverY = null;
-        renderCanvas();
-      });
-    }
-
-    if (!state.badgeLayer) {
-      state.badgeLayer = document.createElement("div");
-      state.badgeLayer.className = "cm-measure-badge-layer";
-    }
-
-    if (!wrapper.contains(state.canvas)) wrapper.appendChild(state.canvas);
-    if (!wrapper.contains(state.badgeLayer)) wrapper.appendChild(state.badgeLayer);
-
-    if (state.resizeObserver) state.resizeObserver.disconnect();
-    state.resizeObserver = new ResizeObserver(() => syncCanvasDimensions());
-    state.resizeObserver.observe(wrapper);
-    state.resizeObserver.observe(imgElement);
-
-    syncCanvasDimensions();
+    return svg;
   }
 
-  function onDocumentImageClick(e) {
-    if (!state.mounted) return;
-    const clickedImg = e.target.closest(".ant-image-img");
-    if (clickedImg && clickedImg !== state.activeImg) {
-      clearAllDrawings();
-      attachCanvasToImage(clickedImg);
-    }
-  }
-
-  function mountMeasurementTool() {
-    if (state.mounted) return;
-    state.mounted = true;
-
+  function buildControlPanel() {
     const panel = document.createElement("div");
     panel.id = "cm-measure-control-panel";
     panel.className = "cm-measure-card";
-    panel.innerHTML = `
-      <div class="cm-measure-header">
-        <span>CM MEASUREMENT TOOL</span>
-        <span class="cm-measure-target-tag">ACTIVE</span>
-      </div>
-      <div class="cm-measure-btn-group">
-        <button type="button" id="cm-btn-rect" class="cm-measure-btn active" title="Hotkey: 1">Rect (1)</button>
-        <button type="button" id="cm-btn-line" class="cm-measure-btn" title="Hotkey: 2">Line (2)</button>
-        <button type="button" id="cm-btn-clear" class="cm-measure-btn" title="Hotkey: Del">Clear</button>
-      </div>
-      <div class="cm-measure-legend">
-        <span class="cm-kbd">Alt+A</span><span>Toggle Tool On/Off</span>
-        <span class="cm-kbd">1 / 2</span><span>Rect / Line Mode</span>
-        <span class="cm-kbd">Del</span><span>Clear Canvas</span>
-        <span class="cm-kbd">Esc</span><span>Close Overlay</span>
-      </div>
-    `;
-    document.body.appendChild(panel);
-    state.controlPanel = panel;
+    panel.style.zIndex = "2147483647";
 
-    panel.querySelector("#cm-btn-rect").addEventListener("click", () => setMode(MODES.RECT));
-    panel.querySelector("#cm-btn-line").addEventListener("click", () => setMode(MODES.LINE));
-    panel.querySelector("#cm-btn-clear").addEventListener("click", () => clearAllDrawings());
+    const header = document.createElement("div");
+    header.className = "cm-measure-header";
 
-    const telemetry = document.createElement("div");
-    telemetry.id = "cm-measure-telemetry-card";
-    telemetry.className = "cm-measure-card";
-    telemetry.innerHTML = `
-      <div class="cm-measure-header">
-        <span>LIVE TELEMETRY</span>
-        <span class="cm-measure-target-tag">.ant-image-img</span>
-      </div>
-      <div class="cm-telemetry-row">
-        <span class="cm-telemetry-label">Outer Box:</span>
-        <span id="cm-tele-outer" class="cm-telemetry-value">Not drawn</span>
-      </div>
-      <div class="cm-telemetry-row">
-        <span class="cm-telemetry-label">Inner Box:</span>
-        <span id="cm-tele-inner" class="cm-telemetry-value">Not drawn</span>
-      </div>
-      <div class="cm-telemetry-row">
-        <span class="cm-telemetry-label">Horiz. Lines:</span>
-        <span id="cm-tele-lines" class="cm-telemetry-value">0 lines</span>
-      </div>
-      <div class="cm-telemetry-ratio">
-        <span class="cm-telemetry-label">Area Ratio (Inner / Outer):</span>
-        <span id="cm-tele-ratio" class="cm-telemetry-ratio-val">0.00%</span>
-      </div>
-    `;
-    document.body.appendChild(telemetry);
-    state.telemetryCard = telemetry;
+    const headerLeft = document.createElement("div");
+    headerLeft.className = "cm-measure-header-left";
 
-    const targetImg = findTargetImage();
-    if (targetImg) {
-      attachCanvasToImage(targetImg);
+    const iconFrame = document.createElement("div");
+    iconFrame.className = "cm-measure-icon-frame";
+    iconFrame.appendChild(createRulerIconSvg());
+
+    const title = document.createElement("span");
+    title.className = "cm-measure-title";
+    title.textContent = "Measurement Tool";
+
+    headerLeft.appendChild(iconFrame);
+    headerLeft.appendChild(title);
+
+    const statusPill = document.createElement("span");
+    statusPill.className = "cm-measure-status-pill";
+    statusPill.textContent = "Rect";
+    state.statusPill = statusPill;
+
+    header.appendChild(headerLeft);
+    header.appendChild(statusPill);
+
+    header.addEventListener("mousedown", (e) => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const rect = panel.getBoundingClientRect();
+      state.panelDrag = {
+        offsetX: e.clientX - rect.left,
+        offsetY: e.clientY - rect.top
+      };
+    });
+
+    const statusBanner = document.createElement("div");
+    statusBanner.className = "cm-measure-status-banner";
+    state.statusBanner = statusBanner;
+
+    const btnGroup = document.createElement("div");
+    btnGroup.className = "cm-measure-btn-group";
+
+    const btnRect = document.createElement("button");
+    btnRect.type = "button";
+    btnRect.id = "cm-btn-rect";
+    btnRect.className = "cm-measure-btn";
+    btnRect.textContent = "Rect";
+    btnRect.addEventListener("click", () => setMode(MODES.RECT));
+    state.btnRect = btnRect;
+
+    const btnLine = document.createElement("button");
+    btnLine.type = "button";
+    btnLine.id = "cm-btn-line";
+    btnLine.className = "cm-measure-btn";
+    btnLine.textContent = "Line";
+    btnLine.addEventListener("click", () => setMode(MODES.LINE));
+    state.btnLine = btnLine;
+
+    const btnClear = document.createElement("button");
+    btnClear.type = "button";
+    btnClear.id = "cm-btn-clear";
+    btnClear.className = "cm-measure-btn";
+    btnClear.textContent = "Clear";
+    btnClear.addEventListener("click", clearActiveMode);
+    state.btnClear = btnClear;
+
+    btnGroup.appendChild(btnRect);
+    btnGroup.appendChild(btnLine);
+    btnGroup.appendChild(btnClear);
+
+    const legend = document.createElement("div");
+    legend.className = "cm-measure-legend";
+    const legendPairs = [
+      ["Alt+A", "Toggle"],
+      ["1", "Rect"],
+      ["2", "Line"],
+      ["Esc", "Close"],
+      ["Del", "Remove"]
+    ];
+    legendPairs.forEach((pair, idx) => {
+      if (idx > 0) {
+        legend.appendChild(document.createTextNode(" \u00B7 "));
+      }
+      const item = document.createElement("span");
+      item.className = "cm-measure-legend-item";
+      const kbd = document.createElement("kbd");
+      kbd.className = "cm-kbd";
+      kbd.textContent = pair[0];
+      item.appendChild(kbd);
+      item.appendChild(document.createTextNode(" " + pair[1]));
+      legend.appendChild(item);
+    });
+
+    panel.appendChild(header);
+    panel.appendChild(statusBanner);
+    panel.appendChild(btnGroup);
+    panel.appendChild(legend);
+
+    if (state.panelPos) {
+      panel.style.left = state.panelPos.left + "px";
+      panel.style.top = state.panelPos.top + "px";
+      panel.style.right = "auto";
     }
 
-    window.addEventListener("mousemove", onWindowMouseMove, true);
-    window.addEventListener("mouseup", onWindowMouseUp, true);
-    window.addEventListener("resize", syncCanvasDimensions, { passive: true });
-    window.addEventListener("scroll", syncCanvasDimensions, { passive: true, capture: true });
-    document.addEventListener("click", onDocumentImageClick, true);
+    return panel;
   }
 
-  function unmountMeasurementTool() {
+  function buildTelemetryCard() {
+    const card = document.createElement("div");
+    card.id = "cm-measure-telemetry-card";
+    card.className = "cm-measure-card";
+    card.style.zIndex = "2147483647";
+
+    const body = document.createElement("div");
+    body.className = "cm-telemetry-details";
+    state.telemetryBody = body;
+
+    const footer = document.createElement("div");
+    footer.className = "cm-telemetry-footer";
+    state.telemetryFooter = footer;
+
+    card.appendChild(body);
+    card.appendChild(footer);
+    return card;
+  }
+
+  function addTelemetryRow(container, labelText, valueText, options) {
+    const opts = options || {};
+    const row = document.createElement("div");
+    row.className = opts.isRatio ? "cm-telemetry-row cm-telemetry-ratio" : "cm-telemetry-row";
+
+    const label = document.createElement("span");
+    label.className = "cm-telemetry-label";
+    label.textContent = labelText;
+
+    const value = document.createElement("span");
+    value.className = opts.isRatio ? "cm-telemetry-value cm-telemetry-ratio-val" : "cm-telemetry-value";
+    if (opts.id) value.id = opts.id;
+    value.textContent = valueText;
+
+    row.appendChild(label);
+    row.appendChild(value);
+    container.appendChild(row);
+  }
+
+  function updateUI() {
     if (!state.mounted) return;
-    state.mounted = false;
+    const isRect = state.mode === MODES.RECT;
+    state.btnRect.classList.toggle("active", isRect);
+    state.btnLine.classList.toggle("active", !isRect);
+    state.statusPill.textContent = isRect ? "Rect" : "Line";
 
-    if (state.resizeObserver) {
-      state.resizeObserver.disconnect();
-      state.resizeObserver = null;
+    if (isRect) {
+      if (state.rects.length === 0) {
+        state.statusBanner.textContent = "Drag to draw outer rectangle";
+      } else if (state.rects.length === 1) {
+        state.statusBanner.textContent = "Drag to draw inner rectangle \u00B7 Click to select";
+      } else {
+        state.statusBanner.textContent = "Max 2 rectangles reached \u00B7 Click Clear to restart";
+      }
+    } else {
+      state.statusBanner.textContent = "Drag to draw lines \u00B7 Click to select \u00B7 Drag side handles";
     }
-    if (state.canvas && state.canvas.parentNode) state.canvas.remove();
-    if (state.badgeLayer && state.badgeLayer.parentNode) state.badgeLayer.remove();
-    if (state.controlPanel && state.controlPanel.parentNode) state.controlPanel.remove();
-    if (state.telemetryCard && state.telemetryCard.parentNode) state.telemetryCard.remove();
 
+    updateTelemetry();
+  }
+
+  function updateTelemetry() {
+    if (!state.telemetryBody || !state.telemetryFooter) return;
+    const body = state.telemetryBody;
+    body.innerHTML = "";
+
+    if (state.mode === MODES.RECT) {
+      const { outer, inner } = getClassifiedRects();
+      const outerArea = outer ? getRectArea(outer) : null;
+      const innerArea = inner ? getRectArea(inner) : null;
+      const ratioText =
+        outerArea && innerArea !== null && outerArea > 0
+          ? ((innerArea / outerArea) * 100).toFixed(1) + "%"
+          : "\u2014";
+
+      addTelemetryRow(body, "Outer Area", outerArea !== null ? formatArea(outerArea) : "\u2014");
+      addTelemetryRow(body, "Inner Area", innerArea !== null ? formatArea(innerArea) : "\u2014");
+      addTelemetryRow(body, "Percentage", ratioText, { isRatio: true, id: "cm-tele-ratio" });
+
+      const divider = document.createElement("div");
+      divider.className = "cm-telemetry-divider";
+      body.appendChild(divider);
+
+      const activeRect =
+        state.rects.find((r) => r.id === state.selectedRectId) ||
+        inner ||
+        outer ||
+        null;
+
+      addTelemetryRow(body, "Width", activeRect ? Math.round(activeRect.w) + " px" : "\u2014");
+      addTelemetryRow(body, "Height", activeRect ? Math.round(activeRect.h) + " px" : "\u2014");
+      addTelemetryRow(body, "Area", activeRect ? formatArea(getRectArea(activeRect)) : "\u2014");
+
+      state.telemetryFooter.textContent = "Drag handles to resize \u00B7 Drag center to move";
+    } else {
+      const sorted = getSortedLines();
+      if (sorted.length < 2) {
+        addTelemetryRow(body, "Lines", String(sorted.length));
+        addTelemetryRow(body, "Segments", sorted.length === 0 ? "Draw 2+ lines" : "Draw 1+ more line");
+      } else {
+        const totalSpan = sorted[sorted.length - 1].y - sorted[0].y;
+        for (let i = 0; i < sorted.length - 1; i += 1) {
+          const gap = sorted[i + 1].y - sorted[i].y;
+          const ratio = totalSpan > 0 ? gap / totalSpan : 0;
+          const frac = reduceToCleanFraction(ratio);
+          const pct = (ratio * 100).toFixed(1) + "%";
+          addTelemetryRow(body, "Segment " + (i + 1) + "\u2013" + (i + 2), frac.num + "/" + frac.den + " (" + pct + ")");
+        }
+      }
+      state.telemetryFooter.textContent = "Click a line to select \u00B7 Drag to draw more";
+    }
+  }
+
+  function resizeCanvas() {
+    if (!state.mounted || !state.canvas || !state.ctx) return;
+    const dpr = window.devicePixelRatio || 1;
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    state.dpr = dpr;
+    state.vw = vw;
+    state.vh = vh;
+    state.canvas.width = Math.max(1, Math.floor(vw * dpr));
+    state.canvas.height = Math.max(1, Math.floor(vh * dpr));
+    state.canvas.style.width = "100vw";
+    state.canvas.style.height = "100vh";
+    state.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    if (state.controlPanel && state.panelPos) {
+      const maxL = Math.max(0, vw - state.controlPanel.offsetWidth);
+      const maxT = Math.max(0, vh - state.controlPanel.offsetHeight);
+      state.panelPos.left = clamp(state.panelPos.left, 0, maxL);
+      state.panelPos.top = clamp(state.panelPos.top, 0, maxT);
+      state.controlPanel.style.left = state.panelPos.left + "px";
+      state.controlPanel.style.top = state.panelPos.top + "px";
+    }
+    render();
+  }
+
+  function mount() {
+    if (state.mounted) return;
+
+    const host = document.createElement("div");
+    host.className = "cm-measure-host";
+
+    const canvas = document.createElement("canvas");
+    canvas.id = "cm-measure-canvas";
+    canvas.className = "cm-measure-canvas";
+    canvas.style.position = "fixed";
+    canvas.style.inset = "0";
+    canvas.style.width = "100vw";
+    canvas.style.height = "100vh";
+    canvas.style.zIndex = "2147483644";
+    canvas.style.cursor = "crosshair";
+
+    const badgeLayer = document.createElement("div");
+    badgeLayer.className = "cm-measure-badge-layer";
+    badgeLayer.style.zIndex = "2147483645";
+    badgeLayer.style.pointerEvents = "none";
+
+    const controlPanel = buildControlPanel();
+    const telemetryCard = buildTelemetryCard();
+
+    host.appendChild(canvas);
+    host.appendChild(badgeLayer);
+    host.appendChild(controlPanel);
+    host.appendChild(telemetryCard);
+
+    (document.documentElement || document.body).appendChild(host);
+
+    state.host = host;
+    state.canvas = canvas;
+    state.ctx = canvas.getContext("2d");
+    state.badgeLayer = badgeLayer;
+    state.controlPanel = controlPanel;
+    state.telemetryCard = telemetryCard;
+    state.mounted = true;
+
+    canvas.addEventListener("mousedown", handleCanvasMouseDown);
+    window.addEventListener("mousemove", handleWindowMouseMove);
+    window.addEventListener("mouseup", handleWindowMouseUp);
+    window.addEventListener("resize", resizeCanvas);
+
+    resizeCanvas();
+    updateUI();
+    render();
+  }
+
+  function unmount() {
+    if (!state.mounted) return;
+
+    if (state.canvas) {
+      state.canvas.removeEventListener("mousedown", handleCanvasMouseDown);
+    }
+    window.removeEventListener("mousemove", handleWindowMouseMove);
+    window.removeEventListener("mouseup", handleWindowMouseUp);
+    window.removeEventListener("resize", resizeCanvas);
+
+    if (state.host && state.host.parentNode) {
+      state.host.parentNode.removeChild(state.host);
+    }
+
+    state.host = null;
     state.canvas = null;
     state.ctx = null;
     state.badgeLayer = null;
     state.controlPanel = null;
     state.telemetryCard = null;
-    state.activeImg = null;
-    state.hostWrapper = null;
-    state.outerRect = null;
-    state.innerRect = null;
-    state.lines = [];
+    state.statusPill = null;
+    state.statusBanner = null;
+    state.btnRect = null;
+    state.btnLine = null;
+    state.btnClear = null;
+    state.telemetryBody = null;
+    state.telemetryFooter = null;
     state.interaction = null;
-
-    window.removeEventListener("mousemove", onWindowMouseMove, true);
-    window.removeEventListener("mouseup", onWindowMouseUp, true);
-    window.removeEventListener("resize", syncCanvasDimensions);
-    window.removeEventListener("scroll", syncCanvasDimensions, { capture: true });
-    document.removeEventListener("click", onDocumentImageClick, true);
+    state.panelDrag = null;
+    state.mounted = false;
   }
 
-  document.addEventListener(
-    "keydown",
-    (e) => {
-      if (!state.isActivated) return;
+  function handleCanvasMouseDown(e) {
+    if (e.button !== 0 || !state.mounted) return;
+    e.preventDefault();
+    const px = e.clientX;
+    const py = e.clientY;
 
-      const activeTag = document.activeElement?.tagName;
-      const isTyping =
-        ["INPUT", "TEXTAREA", "SELECT"].includes(activeTag) ||
-        document.activeElement?.isContentEditable;
+    if (state.mode === MODES.RECT) {
+      if (state.selectedRectId !== null) {
+        const sel = state.rects.find((r) => r.id === state.selectedRectId);
+        if (sel) {
+          const handle = hitTestRectHandle(sel, px, py);
+          if (handle) {
+            state.interaction = {
+              type: "resize-rect",
+              rectId: sel.id,
+              handle: handle.name,
+              startX: px,
+              startY: py,
+              orig: { x: sel.x, y: sel.y, w: sel.w, h: sel.h }
+            };
+            return;
+          }
+        }
+      }
 
-      if (e.altKey && !e.ctrlKey && e.key.toLowerCase() === "a") {
-        e.preventDefault();
-        e.stopPropagation();
-        const nextState = !state.mounted;
-        chrome.storage.local.set({ measurementToolEnabled: nextState });
+      const hitRect = findRectAtPoint(px, py);
+      if (hitRect) {
+        if (state.rects.length === 1 && state.selectedRectId === null) {
+          state.interaction = {
+            type: "pending-rect-inside",
+            rectId: hitRect.id,
+            startX: px,
+            startY: py
+          };
+          return;
+        }
+        state.selectedRectId = hitRect.id;
+        state.interaction = {
+          type: "move-rect",
+          rectId: hitRect.id,
+          startX: px,
+          startY: py,
+          origX: hitRect.x,
+          origY: hitRect.y
+        };
+        updateUI();
+        render();
         return;
       }
 
-      if (!state.mounted || isTyping) return;
-
-      if (!e.altKey && !e.ctrlKey && e.key === "1") {
-        e.preventDefault();
-        e.stopPropagation();
-        setMode(MODES.RECT);
-      } else if (!e.altKey && !e.ctrlKey && e.key === "2") {
-        e.preventDefault();
-        e.stopPropagation();
-        setMode(MODES.LINE);
-      } else if (e.key === "Delete") {
-        e.preventDefault();
-        e.stopPropagation();
-        clearAllDrawings();
-      } else if (e.key === "Escape") {
-        e.preventDefault();
-        e.stopPropagation();
-        chrome.storage.local.set({ measurementToolEnabled: false });
+      if (state.rects.length < 2) {
+        state.selectedRectId = null;
+        const newRect = { id: state.nextId++, x: px, y: py, w: 0, h: 0 };
+        state.rects.push(newRect);
+        state.interaction = {
+          type: "draw-rect",
+          rectId: newRect.id,
+          startX: px,
+          startY: py
+        };
+        updateUI();
+        render();
+      } else {
+        state.selectedRectId = null;
+        updateUI();
+        render();
       }
-    },
-    true
-  );
-
-  const domObserver = new MutationObserver(() => {
-    if (!state.mounted) return;
-    if (!state.activeImg || !document.body.contains(state.activeImg)) {
-      const nextImg = findTargetImage();
-      if (nextImg) attachCanvasToImage(nextImg);
+      return;
     }
-  });
 
-  if (document.documentElement) {
-    domObserver.observe(document.documentElement, { childList: true, subtree: true });
+    if (state.selectedLineId !== null) {
+      const selLine = state.lines.find((l) => l.id === state.selectedLineId);
+      if (selLine) {
+        const side = hitTestLineHandle(selLine, px, py);
+        if (side) {
+          state.interaction = {
+            type: "resize-line",
+            lineId: selLine.id,
+            side,
+            startX: px,
+            origX1: selLine.x1,
+            origX2: selLine.x2
+          };
+          return;
+        }
+      }
+    }
+
+    const hitLine = findLineAtPoint(px, py);
+    if (hitLine) {
+      state.selectedLineId = hitLine.id;
+      state.interaction = {
+        type: "move-line",
+        lineId: hitLine.id,
+        startX: px,
+        startY: py,
+        origX1: hitLine.x1,
+        origX2: hitLine.x2,
+        origY: hitLine.y
+      };
+      updateUI();
+      render();
+      return;
+    }
+
+    const newLine = { id: state.nextId++, x1: px, x2: px, y: clamp(py, 0, state.vh) };
+    state.lines.push(newLine);
+    state.selectedLineId = newLine.id;
+    state.interaction = {
+      type: "draw-line",
+      lineId: newLine.id,
+      startX: px,
+      startY: py
+    };
+    updateUI();
+    render();
   }
 
-  syncStorageState();
+  function handleWindowMouseMove(e) {
+    if (!state.mounted) return;
+    const px = clamp(e.clientX, 0, state.vw);
+    const py = clamp(e.clientY, 0, state.vh);
+
+    if (state.panelDrag && state.controlPanel) {
+      const maxL = Math.max(0, state.vw - state.controlPanel.offsetWidth);
+      const maxT = Math.max(0, state.vh - state.controlPanel.offsetHeight);
+      const left = clamp(e.clientX - state.panelDrag.offsetX, 0, maxL);
+      const top = clamp(e.clientY - state.panelDrag.offsetY, 0, maxT);
+      state.panelPos = { left, top };
+      state.controlPanel.style.left = left + "px";
+      state.controlPanel.style.top = top + "px";
+      state.controlPanel.style.right = "auto";
+      return;
+    }
+
+    if (!state.interaction) {
+      updateHoverCursor(px, py);
+      return;
+    }
+
+    const inter = state.interaction;
+    if (inter.type === "pending-rect-inside") {
+      if (Math.hypot(px - inter.startX, py - inter.startY) > DRAG_THRESHOLD) {
+        const newRect = {
+          id: state.nextId++,
+          x: Math.min(inter.startX, px),
+          y: Math.min(inter.startY, py),
+          w: Math.abs(px - inter.startX),
+          h: Math.abs(py - inter.startY)
+        };
+        state.rects.push(newRect);
+        state.selectedRectId = null;
+        state.interaction = {
+          type: "draw-rect",
+          rectId: newRect.id,
+          startX: inter.startX,
+          startY: inter.startY
+        };
+        updateUI();
+        render();
+      }
+      return;
+    }
+
+    if (inter.type === "draw-rect") {
+      const rect = state.rects.find((r) => r.id === inter.rectId);
+      if (!rect) return;
+      rect.x = Math.min(inter.startX, px);
+      rect.y = Math.min(inter.startY, py);
+      rect.w = Math.abs(px - inter.startX);
+      rect.h = Math.abs(py - inter.startY);
+      updateTelemetry();
+      render();
+      return;
+    }
+
+    if (inter.type === "move-rect") {
+      const rect = state.rects.find((r) => r.id === inter.rectId);
+      if (!rect) return;
+      const dx = px - inter.startX;
+      const dy = py - inter.startY;
+      rect.x = clamp(inter.origX + dx, 0, Math.max(0, state.vw - rect.w));
+      rect.y = clamp(inter.origY + dy, 0, Math.max(0, state.vh - rect.h));
+      updateTelemetry();
+      render();
+      return;
+    }
+
+    if (inter.type === "resize-rect") {
+      const rect = state.rects.find((r) => r.id === inter.rectId);
+      if (!rect) return;
+      const o = inter.orig;
+      let left = o.x;
+      let top = o.y;
+      let right = o.x + o.w;
+      let bottom = o.y + o.h;
+      const h = inter.handle;
+
+      if (h.includes("w")) left = Math.min(px, right - MIN_RECT_SIZE);
+      if (h.includes("e")) right = Math.max(px, left + MIN_RECT_SIZE);
+      if (h.includes("n")) top = Math.min(py, bottom - MIN_RECT_SIZE);
+      if (h.includes("s")) bottom = Math.max(py, top + MIN_RECT_SIZE);
+
+      rect.x = left;
+      rect.y = top;
+      rect.w = right - left;
+      rect.h = bottom - top;
+      updateTelemetry();
+      render();
+      return;
+    }
+
+    if (inter.type === "draw-line") {
+      const line = state.lines.find((l) => l.id === inter.lineId);
+      if (!line) return;
+      line.x1 = Math.min(inter.startX, px);
+      line.x2 = Math.max(inter.startX, px);
+      updateTelemetry();
+      render();
+      return;
+    }
+
+    if (inter.type === "move-line") {
+      const line = state.lines.find((l) => l.id === inter.lineId);
+      if (!line) return;
+      const dx = px - inter.startX;
+      const dy = py - inter.startY;
+      const width = inter.origX2 - inter.origX1;
+      const nx1 = clamp(inter.origX1 + dx, 0, Math.max(0, state.vw - width));
+      line.x1 = nx1;
+      line.x2 = nx1 + width;
+      line.y = clamp(inter.origY + dy, 0, state.vh);
+      updateTelemetry();
+      render();
+      return;
+    }
+
+    if (inter.type === "resize-line") {
+      const line = state.lines.find((l) => l.id === inter.lineId);
+      if (!line) return;
+      if (inter.side === "left") {
+        line.x1 = clamp(px, 0, line.x2 - MIN_LINE_WIDTH);
+      } else {
+        line.x2 = clamp(px, line.x1 + MIN_LINE_WIDTH, state.vw);
+      }
+      updateTelemetry();
+      render();
+    }
+  }
+
+  function handleWindowMouseUp(e) {
+    if (state.panelDrag) {
+      state.panelDrag = null;
+      return;
+    }
+    if (!state.mounted || !state.interaction) return;
+
+    const inter = state.interaction;
+    state.interaction = null;
+
+    if (inter.type === "pending-rect-inside") {
+      state.selectedRectId = inter.rectId;
+      updateUI();
+      render();
+      return;
+    }
+
+    if (inter.type === "draw-rect") {
+      const rect = state.rects.find((r) => r.id === inter.rectId);
+      if (!rect || rect.w < MIN_RECT_SIZE || rect.h < MIN_RECT_SIZE) {
+        state.rects = state.rects.filter((r) => r.id !== inter.rectId);
+      } else if (state.rects.length === 1) {
+        state.selectedRectId = null;
+      } else {
+        state.selectedRectId = rect.id;
+      }
+      updateUI();
+      render();
+      return;
+    }
+
+    if (inter.type === "draw-line") {
+      const line = state.lines.find((l) => l.id === inter.lineId);
+      if (line && Math.abs(e.clientX - inter.startX) <= DRAG_THRESHOLD) {
+        const half = LINE_DEFAULT_WIDTH / 2;
+        const x1 = clamp(inter.startX - half, 0, Math.max(0, state.vw - LINE_DEFAULT_WIDTH));
+        line.x1 = x1;
+        line.x2 = Math.min(state.vw, x1 + LINE_DEFAULT_WIDTH);
+      }
+      updateUI();
+      render();
+    }
+  }
+
+  function updateHoverCursor(px, py) {
+    if (!state.canvas) return;
+    if (state.mode === MODES.RECT) {
+      if (state.selectedRectId !== null) {
+        const sel = state.rects.find((r) => r.id === state.selectedRectId);
+        if (sel) {
+          const handle = hitTestRectHandle(sel, px, py);
+          if (handle) {
+            state.canvas.style.cursor = handle.cursor;
+            return;
+          }
+        }
+      }
+      const hitRect = findRectAtPoint(px, py);
+      if (hitRect && (state.rects.length === 2 || hitRect.id === state.selectedRectId)) {
+        state.canvas.style.cursor = "move";
+        return;
+      }
+      if (hitRect && state.rects.length === 1) {
+        state.canvas.style.cursor = "crosshair";
+        return;
+      }
+      state.canvas.style.cursor = state.rects.length >= 2 ? "default" : "crosshair";
+    } else {
+      if (state.selectedLineId !== null) {
+        const selLine = state.lines.find((l) => l.id === state.selectedLineId);
+        if (selLine && hitTestLineHandle(selLine, px, py)) {
+          state.canvas.style.cursor = "ew-resize";
+          return;
+        }
+      }
+      const hitLine = findLineAtPoint(px, py);
+      state.canvas.style.cursor = hitLine ? "move" : "crosshair";
+    }
+  }
+
+  function drawPillBadge(ctx, cx, cy, text) {
+    ctx.save();
+    ctx.font = "700 13px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+    const metrics = ctx.measureText(text);
+    const padX = 10;
+    const w = metrics.width + padX * 2;
+    const h = 24;
+    const x = cx - w / 2;
+    const y = cy - h / 2;
+    const r = h / 2;
+
+    ctx.fillStyle = "#facc15";
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.arcTo(x + w, y, x + w, y + r, r);
+    ctx.arcTo(x + w, y + h, x + w - r, y + h, r);
+    ctx.lineTo(x + r, y + h);
+    ctx.arcTo(x, y + h, x, y + r, r);
+    ctx.arcTo(x, y, x + r, y, r);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = "#111827";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(text, cx, cy + 0.5);
+    ctx.restore();
+  }
+
+  function renderRects(ctx) {
+    const { outer, inner } = getClassifiedRects();
+    const drawOrder = [];
+    if (outer) drawOrder.push({ rect: outer, isInner: false });
+    if (inner) drawOrder.push({ rect: inner, isInner: true });
+
+    for (let i = 0; i < drawOrder.length; i += 1) {
+      const { rect, isInner } = drawOrder[i];
+      const isSelected = rect.id === state.selectedRectId;
+      ctx.save();
+      ctx.fillStyle = isInner ? "rgba(250, 204, 21, 0.14)" : "rgba(56, 189, 248, 0.10)";
+      ctx.strokeStyle = isInner ? "#facc15" : "#38bdf8";
+      ctx.lineWidth = isSelected ? 2.5 : 2;
+      ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
+      ctx.strokeRect(rect.x, rect.y, rect.w, rect.h);
+
+      if (isSelected) {
+        const handles = getRectHandles(rect);
+        for (let j = 0; j < handles.length; j += 1) {
+          const h = handles[j];
+          ctx.fillStyle = "#ffffff";
+          ctx.strokeStyle = isInner ? "#facc15" : "#38bdf8";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.rect(h.x - HANDLE_RADIUS, h.y - HANDLE_RADIUS, HANDLE_RADIUS * 2, HANDLE_RADIUS * 2);
+          ctx.fill();
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+    }
+
+    if (outer && inner) {
+      const outerArea = getRectArea(outer);
+      const innerArea = getRectArea(inner);
+      if (outerArea > 0) {
+        const pct = ((innerArea / outerArea) * 100).toFixed(1) + "%";
+        drawPillBadge(ctx, inner.x + inner.w / 2, inner.y + inner.h / 2, pct);
+      }
+    }
+  }
+
+  function renderLines(ctx) {
+    for (let i = 0; i < state.lines.length; i += 1) {
+      const line = state.lines[i];
+      const isSelected = line.id === state.selectedLineId;
+      ctx.save();
+      if (isSelected) {
+        ctx.shadowColor = "#facc15";
+        ctx.shadowBlur = 10;
+      }
+      ctx.strokeStyle = "#ef4444";
+      ctx.lineWidth = isSelected ? 3 : 2.5;
+      ctx.beginPath();
+      ctx.moveTo(line.x1, line.y);
+      ctx.lineTo(line.x2, line.y);
+      ctx.stroke();
+
+      ctx.shadowBlur = 0;
+      const ends = [line.x1, line.x2];
+      for (let j = 0; j < ends.length; j += 1) {
+        ctx.beginPath();
+        ctx.arc(ends[j], line.y, HANDLE_RADIUS, 0, Math.PI * 2);
+        if (isSelected) {
+          ctx.fillStyle = "#ffffff";
+          ctx.strokeStyle = "#ef4444";
+          ctx.lineWidth = 2;
+          ctx.fill();
+          ctx.stroke();
+        } else {
+          ctx.fillStyle = "#ef4444";
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+    }
+
+    if (!state.badgeLayer) return;
+    state.badgeLayer.innerHTML = "";
+    const sorted = getSortedLines();
+    if (sorted.length < 2) return;
+
+    const totalSpan = sorted[sorted.length - 1].y - sorted[0].y;
+    for (let i = 0; i < sorted.length - 1; i += 1) {
+      const a = sorted[i];
+      const b = sorted[i + 1];
+      const gap = b.y - a.y;
+      const ratio = totalSpan > 0 ? gap / totalSpan : 0;
+      const frac = reduceToCleanFraction(ratio);
+
+      const overlapLeft = Math.max(a.x1, b.x1);
+      const overlapRight = Math.min(a.x2, b.x2);
+      const cx =
+        overlapLeft <= overlapRight
+          ? (overlapLeft + overlapRight) / 2
+          : ((a.x1 + a.x2) / 2 + (b.x1 + b.x2) / 2) / 2;
+      const cy = (a.y + b.y) / 2;
+
+      const badge = document.createElement("div");
+      badge.className = "cm-fraction-badge";
+      badge.style.left = cx + "px";
+      badge.style.top = cy + "px";
+
+      const numSpan = document.createElement("span");
+      numSpan.textContent = String(frac.num);
+      const barSpan = document.createElement("span");
+      barSpan.style.width = "100%";
+      barSpan.style.height = "1px";
+      barSpan.style.background = "currentColor";
+      barSpan.style.display = "block";
+      barSpan.style.margin = "1px 0";
+      const denSpan = document.createElement("span");
+      denSpan.textContent = String(frac.den);
+
+      badge.appendChild(numSpan);
+      badge.appendChild(barSpan);
+      badge.appendChild(denSpan);
+      state.badgeLayer.appendChild(badge);
+    }
+  }
+
+  function render() {
+    if (!state.mounted || !state.ctx) return;
+    state.ctx.clearRect(0, 0, state.vw, state.vh);
+    if (state.badgeLayer) state.badgeLayer.innerHTML = "";
+
+    if (state.mode === MODES.RECT) {
+      renderRects(state.ctx);
+    } else {
+      renderLines(state.ctx);
+    }
+  }
+
+  function init() {
+    window.addEventListener("keydown", handleKeyDown, true);
+    if (hasChromeStorage()) {
+      chrome.storage.onChanged.addListener((changes, areaName) => {
+        if (areaName !== "local") return;
+        if ("isActivated" in changes || "measurementToolEnabled" in changes) {
+          syncFromStorage();
+        }
+      });
+      syncFromStorage();
+    }
+  }
+
+  init();
 })();
