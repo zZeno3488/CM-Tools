@@ -1,189 +1,372 @@
-/* ==========================================================================
-   CM Tools 2.8.0 - Measurement Tool Overlay Styles
-   Aesthetic: Original CM Tools Dark Slate (#191c20 / #0d1b2a) & Electric Cyan (#2CBFFF)
-   ========================================================================== */
+/* ============================================================================
+   CM Tools 2.8.0 - Dual-Mode Screen Caliper Styles
+   Warm Cream / Coral-Red / Bright Yellow Caliper Theme
+   ============================================================================ */
 
 .cm-measure-host {
   position: relative !important;
 }
 
-.cm-measure-canvas {
-  position: absolute !important;
+/* Full-viewport fixed HiDPI canvas overlay */
+.cm-measure-canvas,
+#cm-measure-canvas {
+  position: fixed !important;
   top: 0 !important;
   left: 0 !important;
-  width: 100% !important;
-  height: 100% !important;
-  z-index: 9990 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  z-index: 2147483644 !important;
   cursor: crosshair !important;
   pointer-events: auto !important;
   user-select: none !important;
+  -webkit-user-select: none !important;
+  touch-action: none !important;
 }
 
 .cm-measure-badge-layer {
-  position: absolute !important;
+  position: fixed !important;
   top: 0 !important;
   left: 0 !important;
-  width: 100% !important;
-  height: 100% !important;
-  z-index: 9991 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  z-index: 2147483645 !important;
   pointer-events: none !important;
   overflow: hidden !important;
 }
 
 .cm-fraction-badge {
   position: absolute !important;
-  right: 10px !important;
-  transform: translateY(-50%) !important;
-  background-color: rgba(13, 27, 42, 0.92) !important;
-  color: #2CBFFF !important;
-  border: 1px solid #2CBFFF !important;
-  border-radius: 5px !important;
-  padding: 2px 8px !important;
-  font-family: "Consolas", "Monaco", monospace !important;
+  transform: translate(-50%, -50%) !important;
+  padding: 2px 7px !important;
+  border-radius: 999px !important;
+  background: rgba(255, 250, 220, 0.96) !important;
+  border: 1.5px solid #e66767 !important;
+  color: #3a241d !important;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, monospace !important;
   font-size: 11px !important;
   font-weight: 700 !important;
   line-height: 1.3 !important;
-  box-shadow: 0 0 10px rgba(44, 191, 255, 0.45) !important;
   white-space: nowrap !important;
+  box-shadow: 0 2px 8px rgba(74, 34, 34, 0.16) !important;
   pointer-events: none !important;
 }
 
+/* Floating UI Cards (Top-Right Control Panel & Bottom-Left Telemetry Card) */
 .cm-measure-card {
   position: fixed !important;
-  background-color: rgba(25, 28, 32, 0.94) !important;
-  color: #e2e8f0 !important;
-  border: 1px solid #2CBFFF !important;
-  border-radius: 8px !important;
-  padding: 12px 14px !important;
-  font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif !important;
+  z-index: 2147483647 !important;
+  background: rgba(255, 250, 220, 0.96) !important;
+  backdrop-filter: blur(8px) !important;
+  -webkit-backdrop-filter: blur(8px) !important;
+  border: 2px solid #e66767 !important;
+  border-radius: 14px !important;
+  box-shadow: 0 10px 28px rgba(74, 34, 34, 0.18), 0 2px 8px rgba(230, 103, 103, 0.16) !important;
+  color: #3a241d !important;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif !important;
   font-size: 12px !important;
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.65), 0 0 12px rgba(44, 191, 255, 0.35) !important;
-  z-index: 10000 !important;
-  backdrop-filter: blur(6px) !important;
+  line-height: 1.4 !important;
+  box-sizing: border-box !important;
   user-select: none !important;
+  -webkit-user-select: none !important;
+  pointer-events: auto !important;
+}
+
+.cm-measure-card *,
+.cm-measure-card *::before,
+.cm-measure-card *::after {
+  box-sizing: border-box !important;
 }
 
 #cm-measure-control-panel {
-  top: 16px !important;
-  right: 16px !important;
-  width: 245px !important;
+  top: 18px !important;
+  right: 18px !important;
+  width: 296px !important;
+  padding: 12px 14px !important;
 }
 
 #cm-measure-telemetry-card {
-  bottom: 16px !important;
-  left: 16px !important;
-  min-width: 255px !important;
+  bottom: 18px !important;
+  left: 18px !important;
+  width: 312px !important;
+  padding: 12px 14px !important;
 }
 
+/* Draggable Header with Framed Ruler/Measurement SVG Icon & Title */
 .cm-measure-header {
   display: flex !important;
   align-items: center !important;
   justify-content: space-between !important;
-  font-weight: 700 !important;
-  font-size: 13px !important;
-  color: #00e5ff !important;
-  border-bottom: 1px solid rgba(44, 191, 255, 0.28) !important;
-  padding-bottom: 7px !important;
-  margin-bottom: 9px !important;
-  letter-spacing: 0.4px !important;
+  gap: 8px !important;
+  padding-bottom: 9px !important;
+  margin-bottom: 10px !important;
+  border-bottom: 1px solid rgba(230, 103, 103, 0.28) !important;
+  cursor: grab !important;
 }
 
-.cm-measure-target-tag {
-  font-size: 10px !important;
-  font-weight: 700 !important;
-  background: rgba(44, 191, 255, 0.14) !important;
-  color: #2CBFFF !important;
-  padding: 2px 6px !important;
-  border-radius: 4px !important;
-  border: 1px solid rgba(44, 191, 255, 0.45) !important;
+.cm-measure-header:active {
+  cursor: grabbing !important;
 }
 
-.cm-measure-btn-group {
+.cm-measure-header-left {
   display: flex !important;
-  gap: 6px !important;
-  margin-bottom: 9px !important;
+  align-items: center !important;
+  gap: 8px !important;
+  min-width: 0 !important;
+}
+
+.cm-measure-icon-frame {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 26px !important;
+  height: 26px !important;
+  border-radius: 8px !important;
+  background: #ffdd2b !important;
+  border: 1.5px solid #e66767 !important;
+  color: #3a241d !important;
+  flex-shrink: 0 !important;
+  box-shadow: 0 1px 3px rgba(74, 34, 34, 0.12) !important;
+}
+
+.cm-measure-icon-frame svg {
+  width: 15px !important;
+  height: 15px !important;
+  display: block !important;
+  stroke: currentColor !important;
+}
+
+.cm-measure-title,
+.cm-measure-header > span:first-child {
+  font-size: 12px !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.45px !important;
+  color: #3a241d !important;
+  text-transform: uppercase !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+
+/* Rounded Status Pill Banner */
+.cm-measure-target-tag,
+.cm-measure-status-pill {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 3px 9px !important;
+  border-radius: 999px !important;
+  background: #fff3b0 !important;
+  border: 1px solid #e66767 !important;
+  color: #8c2f2f !important;
+  font-size: 10px !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.4px !important;
+  text-transform: uppercase !important;
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+}
+
+.cm-measure-status-banner {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 100% !important;
+  padding: 5px 10px !important;
+  margin-bottom: 10px !important;
+  border-radius: 999px !important;
+  background: rgba(255, 221, 43, 0.28) !important;
+  border: 1px solid rgba(230, 103, 103, 0.45) !important;
+  color: #5c2a24 !important;
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  text-align: center !important;
+}
+
+/* 3 Side-by-Side Control Buttons */
+.cm-measure-btn-group {
+  display: grid !important;
+  grid-template-columns: repeat(3, 1fr) !important;
+  gap: 7px !important;
+  margin-bottom: 10px !important;
 }
 
 .cm-measure-btn {
-  flex: 1 !important;
-  background-color: #0d1b2a !important;
-  color: #2CBFFF !important;
-  border: 1px solid #2CBFFF !important;
-  border-radius: 5px !important;
-  padding: 5px 6px !important;
-  font-size: 11px !important;
+  appearance: none !important;
+  -webkit-appearance: none !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 5px !important;
+  padding: 7px 8px !important;
+  border-radius: 9px !important;
+  border: 1.5px solid #e66767 !important;
+  background: #fffdf0 !important;
+  color: #3a241d !important;
+  font-family: inherit !important;
+  font-size: 11.5px !important;
   font-weight: 700 !important;
   cursor: pointer !important;
-  transition: all 0.18s ease !important;
-  text-align: center !important;
+  transition: background-color 0.14s ease, transform 0.1s ease, box-shadow 0.14s ease !important;
+  box-shadow: 0 1px 2px rgba(74, 34, 34, 0.08) !important;
 }
 
 .cm-measure-btn:hover {
-  background-color: rgba(44, 191, 255, 0.2) !important;
-  box-shadow: 0 0 8px rgba(44, 191, 255, 0.4) !important;
+  background: #fff4b8 !important;
+  transform: translateY(-1px) !important;
+  box-shadow: 0 3px 6px rgba(74, 34, 34, 0.12) !important;
 }
 
-.cm-measure-btn.active {
-  background-color: #2CBFFF !important;
-  color: #0d1b2a !important;
-  box-shadow: 0 0 10px rgba(44, 191, 255, 0.65) !important;
+.cm-measure-btn:active {
+  transform: translateY(0) !important;
 }
 
+/* Rect and Line buttons in bright yellow #ffdd2b when active */
+.cm-measure-btn.active,
+#cm-btn-rect.active,
+#cm-btn-line.active {
+  background: #ffdd2b !important;
+  border-color: #d45252 !important;
+  color: #2b1812 !important;
+  box-shadow: 0 2px 6px rgba(230, 103, 103, 0.25) !important;
+}
+
+/* Clear button in coral-red #ff7979 */
+#cm-btn-clear {
+  background: #ff7979 !important;
+  border-color: #d45252 !important;
+  color: #ffffff !important;
+}
+
+#cm-btn-clear:hover {
+  background: #ff6161 !important;
+  color: #ffffff !important;
+}
+
+/* Compact Hotkey Legend Strip */
 .cm-measure-legend {
-  display: grid !important;
-  grid-template-columns: auto 1fr !important;
-  gap: 4px 10px !important;
-  font-size: 11px !important;
-  color: #94a3b8 !important;
-  border-top: 1px solid rgba(255, 255, 255, 0.1) !important;
-  padding-top: 7px !important;
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 6px 10px !important;
+  padding: 6px 8px !important;
+  border-radius: 8px !important;
+  background: rgba(255, 245, 196, 0.72) !important;
+  border: 1px dashed rgba(230, 103, 103, 0.45) !important;
+  font-size: 10.5px !important;
+  color: #5c3d34 !important;
+}
+
+.cm-measure-legend-item {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 4px !important;
 }
 
 .cm-kbd {
-  display: inline-block !important;
-  background-color: #0d1b2a !important;
-  color: #2CBFFF !important;
-  border: 1px solid rgba(44, 191, 255, 0.6) !important;
-  border-radius: 4px !important;
-  padding: 1px 6px !important;
-  font-family: "Consolas", monospace !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  min-width: 18px !important;
+  padding: 1px 5px !important;
+  border-radius: 5px !important;
+  background: #fffdf5 !important;
+  border: 1px solid #e66767 !important;
+  color: #3a241d !important;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace !important;
   font-size: 10px !important;
   font-weight: 700 !important;
-  text-align: center !important;
+  line-height: 1.3 !important;
+  box-shadow: 0 1px 0 rgba(230, 103, 103, 0.4) !important;
 }
 
+/* Bottom-Left Telemetry Card Rows & Highlighted Percentage */
 .cm-telemetry-row {
   display: flex !important;
-  justify-content: space-between !important;
   align-items: center !important;
-  margin-bottom: 5px !important;
-  font-size: 11.5px !important;
+  justify-content: space-between !important;
+  gap: 10px !important;
+  padding: 5px 6px !important;
+  border-radius: 7px !important;
+  font-size: 12px !important;
 }
 
 .cm-telemetry-label {
+  color: #6b483e !important;
   font-weight: 600 !important;
-  color: #94a3b8 !important;
 }
 
 .cm-telemetry-value {
-  font-family: "Consolas", "Monaco", monospace !important;
+  color: #2b1812 !important;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace !important;
   font-weight: 700 !important;
-  color: #f8fafc !important;
+  text-align: right !important;
 }
 
-.cm-telemetry-ratio {
-  margin-top: 7px !important;
-  padding-top: 7px !important;
-  border-top: 1px solid rgba(44, 191, 255, 0.28) !important;
+/* Highlighted yellow row for Percentage */
+.cm-telemetry-ratio,
+.cm-telemetry-row.cm-telemetry-ratio {
   display: flex !important;
+  align-items: center !important;
   justify-content: space-between !important;
-  align-items: baseline !important;
+  gap: 10px !important;
+  margin-top: 6px !important;
+  padding: 7px 10px !important;
+  border-radius: 9px !important;
+  background: #ffdd2b !important;
+  border: 1.5px solid #e66767 !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55) !important;
 }
 
-.cm-telemetry-ratio-val {
-  font-family: "Consolas", "Monaco", monospace !important;
-  font-size: 16px !important;
+.cm-telemetry-ratio .cm-telemetry-label {
+  color: #3a241d !important;
   font-weight: 800 !important;
-  color: #00e5ff !important;
-  text-shadow: 0 0 8px rgba(0, 229, 255, 0.45) !important;
+}
+
+.cm-telemetry-ratio-val,
+#cm-tele-ratio {
+  color: #8c1f1f !important;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace !important;
+  font-size: 14px !important;
+  font-weight: 800 !important;
+}
+
+/* Subtle Divider */
+.cm-telemetry-divider {
+  height: 1px !important;
+  width: 100% !important;
+  margin: 8px 0 !important;
+  background: rgba(230, 103, 103, 0.3) !important;
+  border: none !important;
+}
+
+/* Active Rectangle / Segment Details */
+.cm-telemetry-details {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 4px !important;
+  padding: 6px 8px !important;
+  border-radius: 8px !important;
+  background: rgba(255, 245, 196, 0.58) !important;
+  border: 1px solid rgba(230, 103, 103, 0.25) !important;
+  font-size: 11px !important;
+  color: #4f3129 !important;
+}
+
+.cm-telemetry-detail-row {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+}
+
+/* Muted Footer Hint */
+.cm-telemetry-footer {
+  margin-top: 8px !important;
+  padding-top: 6px !important;
+  border-top: 1px dashed rgba(230, 103, 103, 0.28) !important;
+  font-size: 10.5px !important;
+  color: #7d5c53 !important;
+  text-align: center !important;
+  font-style: italic !important;
 }
