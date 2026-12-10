@@ -450,8 +450,8 @@ updated = upsertCssRuleProperty(updated, monarchSel, 'content', '"' + escapedTex
           const syncStudioToEditorAndStorage = (settings, changedKey) => {
         applyStudioUI(settings);
         let updatedCSS = (cssEditor && cssEditor.value && cssEditor.value.trim()) ? cssEditor.value : defaultCSS;
-        if( changedKey === 'grayFrameText'| | | (changedKey === 'grayFrameColor' || changedKey === 'grayFrameMonarchColor)') {
-            updatedCSS = syncGrayFrameCSS(settings, updatedCSS);
+            if (changedKey === 'grayFrameText' || changedKey === 'grayFrameColor' || changedKey === 'grayFrameMonarchColor') {
+                updatedCSS = syncGrayFrameCSS(settings, updatedCSS);
         } else {
             const selector = settings.targetSelector === 'custom'
                 ? ((settings.customSelector || '.cm-tag-label').trim() || '.cm-tag-label')
@@ -476,6 +476,7 @@ updated = upsertCssRuleProperty(updated, monarchSel, 'content', '"' + escapedTex
                 const merged = Object.assign({}, current, preset);
                 syncStudioToEditorAndStorage(merged);
             });
+        });
             const gfColorEl = document.getElementById('grayFrameColor');
 const gfHexEl = document.getElementById('grayFrameColorHex');
 const gfMonarchEl = document.getElementById('grayFrameMonarchColor');
@@ -527,7 +528,6 @@ if (!err || err.name !== 'AbortError') console.error(err);
 });
 }
 }
-        })
         }
       
 
