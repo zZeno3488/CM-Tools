@@ -1,7 +1,7 @@
 (function () {
     'use strict';
 
-    let isShortcutsEnabled = true;
+    let isShortcutsEnabled = false;
     let keyMap = {
         keyIgnore: '`',
         keyPunish: '2',
@@ -12,7 +12,7 @@
     };
 
     chrome.storage.local.get(['enableShortcuts', ...Object.keys(keyMap)], (res) => {
-        isShortcutsEnabled = res.enableShortcuts !== false;
+        isShortcutsEnabled = res.enableShortcuts === true;
         Object.keys(keyMap).forEach(k => {
             if (res[k] !== undefined) keyMap[k] = res[k];
         });
