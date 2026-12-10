@@ -3,24 +3,36 @@
 <head>
     <title>CM Tools</title>
     <style>
+        *, *::before, *::after { box-sizing: border-box; }
         body {
             font-family: 'Arial', sans-serif;
-            width: 260px;
+            width: 340px;
+            min-width: 300px;
+            max-width: 100vw;
             padding: 15px;
             background-color: #1e1e1e;
             color: #ffffff;
             margin: 0;
+            overflow-x: hidden;
+            overflow-y: auto;
+            scroll-behavior: smooth;
+            scrollbar-width: thin;
+            scrollbar-color: #00ffff #1e1e1e;
         }
+        body::-webkit-scrollbar { width: 6px; }
+        body::-webkit-scrollbar-track { background: #1e1e1e; }
+        body::-webkit-scrollbar-thumb { background: #00ffff; border-radius: 3px; }
+        body::-webkit-scrollbar-thumb:hover { background: #66ffff; }
         h3 {
             text-align: center; color: #00ffff; margin-top: 0; margin-bottom: 20px;
             border-bottom: 1px solid #333; padding-bottom: 10px;
         }
         .toggle-row {
-            display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;
+            display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; gap: 8px; min-width: 0;
         }
         .toggle-row:last-child { margin-bottom: 0; }
-        .label { font-size: 13px; font-weight: bold; }
-        .switch { position: relative; display: inline-block; width: 40px; height: 20px; }
+        .label { font-size: 13px; font-weight: bold;  min-width: 0; flex: 1;}
+        .switch { position: relative; display: inline-block; width: 40px; height: 20px; flex-shrink: 0; }
         .switch input { opacity: 0; width: 0; height: 0; }
         .slider {
             position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0;
@@ -35,9 +47,9 @@
         
         .key-config {
             background: #1b263b; padding: 10px; border-radius: 6px; margin-bottom: 15px;
-            display: flex; flex-direction: column; gap: 8px; border: 1px solid #415a77;
+            display: flex; flex-direction: column; gap: 8px; border: 1px solid #415a77; width: 100%; min-width: 0;
         }
-        .key-row { display: flex; justify-content: space-between; align-items: center; font-size: 12px; }
+        .key-row { display: flex; justify-content: space-between; align-items: center; font-size: 12px; gap: 8px; flex-wrap: wrap; min-width: 0; }
         .key-input { 
             width: 65px; background: #0d1b2a; color: #00ffff; border: 1px solid #00ffff; 
             text-align: center; border-radius: 4px; padding: 4px 0; cursor: pointer;
@@ -71,7 +83,7 @@
 
         .mini-btn {
             background: #1b263b; color: #00ffff; border: 1px solid #00ffff; 
-            border-radius: 4px; cursor: pointer; padding: 2px 6px; font-size: 11px;
+            border-radius: 4px; cursor: pointer; padding: 2px 6px; font-size: 11px; flex-shrink: 0;
       }
 .studio-header { display: flex; justify-content: space-between; align-items: center; font-size: 10px; font-weight: bold; color: #00ffff; letter-spacing: 0.8px; text-transform: uppercase; border-bottom: 1px solid #415a77; padding-bottom: 5px; }
 .studio-preview-box { background: #0d1b2a; border: 1px dashed #415a77; border-radius: 4px; padding: 8px; display: flex; justify-content: center; align-items: center; min-height: 32px; }
@@ -94,7 +106,21 @@
         .mini-btn:active { background: #00ffff; color: #000; }
         .stylus-studio { background: #1b263b; border: 1px solid #415a77; border-radius: 6px; padding: 10px; margin-bottom: 12px; display: none; flex-direction: column; gap: 8px; }
         .gray-frame-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; background: #1b263b; border: 1px solid #415a77; border-radius: 6px; padding: 5px 8px; margin-bottom: 8px; } .gray-frame-controls { display: flex; align-items: center; gap: 4px; } .tag-input { width: 78px; background: #0d1b2a; color: #00ffff; border: 1px solid #415a77; border-radius: 4px; padding: 3px 6px; font-size: 11px; font-family: inherit; outline: none; } .tag-input:focus { border-color: #00ffff; } .hex-input { width: 58px; background: #0d1b2a; color: #00ffff; border: 1px solid #415a77; border-radius: 4px; padding: 3px 5px; font-size: 11px; font-family: monospace; outline: none; text-transform: uppercase; } .hex-input:focus { border-color: #00ffff; } .color-swatch { width: 22px; height: 22px; padding: 0; border: 1px solid #415a77; border-radius: 4px; background: transparent; cursor: pointer; } .eyedropper-btn { background: #1b263b; color: #00ffff; border: 1px solid #415a77; border-radius: 4px; padding: 2px 5px; font-size: 11px; cursor: pointer; line-height: 1.2; } .eyedropper-btn:hover { border-color: #00ffff; background: #0d1b2a; } .hl-edit-btn { border-color: #00ffff; color: #00ffff; } .hl-panel { background: #1b263b; border: 1px solid #415a77; border-radius: 6px; padding: 10px; margin-bottom: 10px; display: none; flex-direction: column; gap: 8px; } .hl-header { display: flex; align-items: center; justify-content: space-between; } .hl-title { font-size: 11px; font-weight: bold; color: #00ffff; letter-spacing: 0.5px; text-transform: uppercase; } .hl-add-btn { background: #0d1b2a; color: #00ffff; border: 1px solid #00ffff; border-radius: 4px; padding: 2px 8px; font-size: 11px; font-weight: bold; cursor: pointer; } .hl-add-btn:hover { background: #00ffff; color: #0d1b2a; } .hl-rules-list { max-height: 110px; overflow-y: auto; background: #0d1b2a; border: 1px solid #415a77; border-radius: 4px; padding: 4px; display: flex; flex-direction: column; gap: 3px; } .hl-rule-item { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 3px 5px; border-radius: 3px; background: #1b263b; border: 1px solid transparent; position: relative; } .hl-rule-item.active { border-color: #00ffff; } .hl-rule-label { flex: 1; font-size: 11px; color: #cdd6f4; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .hl-rule-menu-btn { background: transparent; color: #00ffff; border: none; cursor: pointer; font-size: 13px; padding: 0 4px; line-height: 1; } .hl-rule-menu { position: absolute; right: 4px; top: 22px; background: #0d1b2a; border: 1px solid #415a77; border-radius: 4px; z-index: 20; display: flex; flex-direction: column; min-width: 80px; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5); } .hl-rule-menu-item { background: transparent; color: #cdd6f4; border: none; text-align: left; padding: 5px 8px; font-size: 11px; cursor: pointer; } .hl-rule-menu-item:hover { background: #1b263b; color: #00ffff; } .hl-editor-box { background: #0d1b2a; border: 1px solid #415a77; border-radius: 4px; padding: 8px; display: flex; flex-direction: column; gap: 7px; } .hl-field-group { display: flex; flex-direction: column; gap: 3px; } .hl-field-label { font-size: 10px; color: #8899aa; text-transform: uppercase; letter-spacing: 0.4px; } .hl-input, .hl-select { width: 100%; box-sizing: border-box; background: #1b263b; color: #00ffff; border: 1px solid #415a77; border-radius: 4px; padding: 4px 6px; font-size: 11px; font-family: inherit; outline: none; } .hl-input:focus, .hl-select:focus { border-color: #00ffff; } .hl-regex-error { font-size: 10px; color: #ff6b6b; min-height: 12px; } .hl-checks-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 8px; } .hl-check-item { display: flex; align-items: center; gap: 4px; font-size: 11px; color: #cdd6f4; cursor: pointer; } .hl-check-item input { accent-color: #00ffff; cursor: pointer; } .hl-page-row { display: flex; gap: 5px; align-items: center; } .hl-page-row .hl-select { width: 44%; } .hl-page-row .hl-input { width: 56%; } .hl-style-section { display: flex; flex-direction: column; gap: 5px; } .hl-style-top { display: flex; align-items: center; justify-content: space-between; } .hl-live-preview { padding: 2px 8px; border-radius: 3px; font-size: 11px; background: #ffff00; color: #000000; border: 1px solid #415a77; } .hl-style-controls { display: flex; align-items: center; gap: 5px; } .hl-style-btn { display: inline-flex; align-items: center; justify-content: center; cursor: pointer; } .hl-style-btn input { display: none; } .hl-style-btn span { display: inline-block; padding: 2px 6px; font-size: 11px; font-weight: bold; background: #1b263b; color: #cdd6f4; border: 1px solid #415a77; border-radius: 4px; } .hl-style-btn input:checked + span { border-color: #00ffff; color: #00ffff; background: #0d1b2a; }
-    </style>
+            .gray-frame-card { width: 100%; min-width: 0; background: #1b263b; border: 1px solid #415a77; border-radius: 6px; padding: 8px 10px; margin-bottom: 12px; display: flex; flex-direction: column; gap: 8px; }
+        .gray-frame-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-width: 0; background: transparent; border: none; border-radius: 0; padding: 0; margin-bottom: 0; }
+        .gray-frame-row .label { font-size: 11px; flex: 0 0 auto; white-space: nowrap; }
+        .gray-frame-row .tag-input { flex: 1; min-width: 0; width: auto; text-align: left; padding: 4px 6px; }
+        .gray-frame-controls { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
+        .eyedropper-btn { flex-shrink: 0; }
+        #stylusStudioPanel, #textHighlighterPanel, #soundConfigBox, #keyConfigBox, #waUidConfigBox { width: 100%; min-width: 0; }
+        #cssEditor { width: 100% !important; min-width: 0; }
+        .studio-grid { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
+        .studio-color-item, .studio-control-row, .studio-slider-row, .hl-editor-box, .hl-field-group { min-width: 0; }
+        .studio-presets { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 4px; }
+        .studio-checks, .studio-actions, .hl-page-row, .hl-style-top, .hl-style-controls, .hl-header { flex-wrap: wrap; min-width: 0; }
+        .hl-checks-grid { grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); }
+        .hl-page-row .hl-select, .hl-page-row .hl-input { flex: 1 1 110px; min-width: 0; width: auto; }
+/style>
 </head>
 <body>
     <h3>CM Tools Menu</h3>
@@ -201,7 +227,10 @@
             <label class="switch"><input type="checkbox" id="enableCustomStyle"><span class="slider"></span></label>
         </div>
     </div>
-    <div class="gray-frame-row"><span class="label" style="font-size: 11px;">Gray Frame</span><div class="gray-frame-controls"><input type="text" id="customGrayFrameText" class="tag-input" value="Monarch" placeholder="Monarch" title="Gray Frame Text"><input type="text" id="grayFrameColorHex" class="hex-input" value="#07688e" maxlength="7" title="Gray Frame Color Hex"><input type="color" id="grayFrameColor" class="color-swatch" value="#07688e" title="Pick Gray Frame Color"><button type="button" id="grayFrameEyedropperBtn" class="eyedropper-btn" title="Pick color from screen">&#128167;</button></div></div>
+        <div class="gray-frame-card">
+        <div class="gray-frame-row"><span class="label">Gray Frame Text</span><input type="text" id="customGrayFrameText" class="tag-input" value="Monarch" placeholder="Monarch" title="Gray Frame Text"></div>
+        <div class="gray-frame-row"><span class="label">Gray Frame Color</span><div class="gray-frame-controls"><input type="text" id="grayFrameColorHex" class="hex-input" value="#07688e" maxlength="7" title="Gray Frame Color Hex"><input type="color" id="grayFrameColor" class="color-swatch" value="#07688e" title="Pick Gray Frame Color"><button type="button" id="grayFrameEyedropperBtn" class="eyedropper-btn" title="Pick color from screen">&#128167;</button></div></div>
+    </div>
     <div class="stylus-studio" id="stylusStudioPanel">
         <div class="studio-header"><span>Visual Stylus Studio</span><span>v2.8</span></div>
         <div class="studio-preview-box"><span id="studioPreviewTag" class="studio-preview-tag">TAG PREVIEW</span></div>
@@ -273,6 +302,7 @@
         </div>
         <div class="studio-raw-label">Live Generated CSS</div>
     </div>
+    </div>
     <textarea id="cssEditor" placeholder="/* Paste your custom CSS here */" style="display: none; width: 93%; height: 160px; margin-bottom: 12px; background: #0d1b2a; color: #00ffcc; border: 1px solid #415a77; border-radius: 4px; padding: 8px; font-family: monospace; font-size: 11px; resize: vertical;" spellcheck="false"></textarea>
 
     <div class="toggle-row">
@@ -304,7 +334,8 @@
     <div class="toggle-row">
         <span class="label">Measurement Tool (Alt+A)</span>
         <label class="switch"><input type="checkbox" id="measurementToolEnabled"><span class="slider"></span></label>
-    </div<div class="toggle-row"><span class="label">Text Highlighter</span><div style="display: flex; gap: 5px; align-items: center;"><button type="button" id="toggleHighlighterBtn" class="mini-btn hl-edit-btn" title="Open/Close Text Highlighter Rules">Edit</button><label class="switch"><input type="checkbox" id="enableTextHighlighter"><span class="slider"></span></label></div></div><div id="textHighlighterPanel" class="hl-panel" style="display: none;"><div class="hl-header"><span class="hl-title">TEXT HIGHLIGHTER RULES</span><button type="button" id="hlAddRuleBtn" class="hl-add-btn">+ Add</button></div><div id="hlRulesList" class="hl-rules-list"></div><div id="hlEditorBox" class="hl-editor-box"><div class="hl-field-group"><label class="hl-field-label" for="hlTextInput">Highlight text</label><input type="text" id="hlTextInput" class="hl-input" placeholder="Enter word, phrase, or regex..."><div id="hlRegexError" class="hl-regex-error"></div></div><div class="hl-checks-grid"><label class="hl-check-item"><input type="checkbox" id="hlEachWord"><span>Each word</span></label><label class="hl-check-item"><input type="checkbox" id="hlCaseSensitive"><span>Case Sensitive</span></label><label class="hl-check-item"><input type="checkbox" id="hlIgnoreDiacritics"><span>Ignore Diacritics</span></label><label class="hl-check-item"><input type="checkbox" id="hlUseRegex"><span>RegExp</span></label><label class="hl-check-item"><input type="checkbox" id="hlAcrossElements"><span>Across elements</span></label></div><div class="hl-field-group"><span class="hl-field-label">Highlight on pages</span><div class="hl-page-row"><select id="hlPageMatchType" class="hl-select"><option value="domain">Domain is</option><option value="contains">URL contains</option><option value="all">All pages</option></select><input type="text" id="hlPagePattern" class="hl-input" placeholder="uhgzgnb.com"></div></div><div class="hl-style-section"><div class="hl-style-top"><span class="hl-field-label">Style</span><span id="hlLivePreview" class="hl-live-preview">Preview</span></div><div class="hl-style-controls"><label class="hl-style-btn"><input type="checkbox" id="hlBold"><span>B</span></label><label class="hl-style-btn"><input type="checkbox" id="hlItalic"><span>I</span></label><label class="hl-style-btn"><input type="checkbox" id="hlUnderline"><span>U</span></label><input type="text" id="hlBgColorHex" class="hex-input" value="#FFFF00" maxlength="7" title="Background Color Hex"><input type="color" id="hlBgColor" class="color-swatch" value="#ffff00" title="Pick Background Color"><button type="button" id="hlEyedropperBtn" class="eyedropper-btn" title="Pick color from screen">&#128167;</button></div></div></div></div>>
+    </div<
+    div class="toggle-row"><span class="label">Text Highlighter</span><div style="display: flex; gap: 5px; align-items: center;"><button type="button" id="toggleHighlighterBtn" class="mini-btn hl-edit-btn" title="Open/Close Text Highlighter Rules">Edit</button><label class="switch"><input type="checkbox" id="enableTextHighlighter"><span class="slider"></span></label></div></div><div id="textHighlighterPanel" class="hl-panel" style="display: none;"><div class="hl-header"><span class="hl-title">TEXT HIGHLIGHTER RULES</span><button type="button" id="hlAddRuleBtn" class="hl-add-btn">+ Add</button></div><div id="hlRulesList" class="hl-rules-list"></div><div id="hlEditorBox" class="hl-editor-box"><div class="hl-field-group"><label class="hl-field-label" for="hlTextInput">Highlight text</label><input type="text" id="hlTextInput" class="hl-input" placeholder="Enter word, phrase, or regex..."><div id="hlRegexError" class="hl-regex-error"></div></div><div class="hl-checks-grid"><label class="hl-check-item"><input type="checkbox" id="hlEachWord"><span>Each word</span></label><label class="hl-check-item"><input type="checkbox" id="hlCaseSensitive"><span>Case Sensitive</span></label><label class="hl-check-item"><input type="checkbox" id="hlIgnoreDiacritics"><span>Ignore Diacritics</span></label><label class="hl-check-item"><input type="checkbox" id="hlUseRegex"><span>RegExp</span></label><label class="hl-check-item"><input type="checkbox" id="hlAcrossElements"><span>Across elements</span></label></div><div class="hl-field-group"><span class="hl-field-label">Highlight on pages</span><div class="hl-page-row"><select id="hlPageMatchType" class="hl-select"><option value="domain">Domain is</option><option value="contains">URL contains</option><option value="all">All pages</option></select><input type="text" id="hlPagePattern" class="hl-input" placeholder="uhgzgnb.com"></div></div><div class="hl-style-section"><div class="hl-style-top"><span class="hl-field-label">Style</span><span id="hlLivePreview" class="hl-live-preview">Preview</span></div><div class="hl-style-controls"><label class="hl-style-btn"><input type="checkbox" id="hlBold"><span>B</span></label><label class="hl-style-btn"><input type="checkbox" id="hlItalic"><span>I</span></label><label class="hl-style-btn"><input type="checkbox" id="hlUnderline"><span>U</span></label><input type="text" id="hlBgColorHex" class="hex-input" value="#FFFF00" maxlength="7" title="Background Color Hex"><input type="color" id="hlBgColor" class="color-swatch" value="#ffff00" title="Pick Background Color"><button type="button" id="hlEyedropperBtn" class="eyedropper-btn" title="Pick color from screen">&#128167;</button></div></div></div></div>>
 
     <div id="secretAuditBox" style="display: none; flex-direction: column;">    <div class="toggle-row" style="margin-bottom: 12px;">
         <span class="label">Working Time</span>
