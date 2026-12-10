@@ -528,7 +528,7 @@ updated = upsertCssRuleProperty(updated, monarchSel, 'content', '"' + escapedTex
                 chrome.storage.local.set({ customWorkingVolume: newVal });
             });
         }
-    });
+    
 
 const gfColorEl = document.getElementById('grayFrameColor');
 const gfHexEl = document.getElementById('grayFrameColorHex');
