@@ -272,39 +272,6 @@ document.addEventListener('DOMContentLoaded', () => {
             
     const stylusStudioPanel = document.getElementById('stylusStudioPanel');
             
-          toggleCssBtn.addEventListener('click', () => {
-const isHidden = cssEditor.style.display === 'none' || cssEditor.style.display === '';
-cssEditor.style.display = isHidden ? 'block' : 'none';
-if (stylusStudioPanel) {
-stylusStudioPanel.style.display = isHidden ? 'flex' : 'none';
-}
-toggleCssBtn.classList.toggle('active', isHidden);
-});
-
-if (resetCssBtn) {
-resetCssBtn.addEventListener('click', () => {
-cssEditor.value = defaultCSS;
-cssEditor.style.display = 'block';
-if (stylusStudioPanel) {
-applyStudioUI(defaultStylusSettings);
-stylusStudioPanel.style.display = 'flex';
-}
-const resetGrayFrameColor = document.getElementById('grayFrameColor');
-const resetGrayFrameMonarchColor = document.getElementById('grayFrameMonarchColor');
-if (resetGrayFrameColor) resetGrayFrameColor.value = defaultStylusSettings.grayFrameColor;
-if (resetGrayFrameMonarchColor) resetGrayFrameMonarchColor.value = defaultStylusSettings.grayFrameMonarchColor;
-toggleCssBtn.classList.add('active');
-chrome.storage.local.set({
-stylusStudioSettings: { ...defaultStylusSettings },
-customStylusCSS: defaultCSS
-});
-});
-}
-
-            cssEditor.addEventListener('input', (e) => {
-                chrome.storage.local.set({ customStylusCSS: e.target.value });
-            });
-
 const studioPreviewTag = document.getElementById('studioPreviewTag');
 const targetSelectorMap = {
 tagLabels: '.tag-label, .tag-label.BD-GX3488',
@@ -399,7 +366,40 @@ fontSize: 13, fontWeight: '700', letterSpacing: 0.5, borderRadius: 6, borderWidt
             glowIntensity: Number(studioInputs.glowIntensity.value),
             opacity: Number(studioInputs.opacity.value)
         });
-            const savedStudio = Object.assign({}, defaultStylusSettings, result.stylusStudioSettings || {});
+            toggleCssBtn.addEventListener('click', () => {
+const isHidden = cssEditor.style.display === 'none' || cssEditor.style.display === '';
+cssEditor.style.display = isHidden ? 'block' : 'none';
+if (stylusStudioPanel) {
+stylusStudioPanel.style.display = isHidden ? 'flex' : 'none';
+}
+toggleCssBtn.classList.toggle('active', isHidden);
+});
+
+if (resetCssBtn) {
+resetCssBtn.addEventListener('click', () => {
+cssEditor.value = defaultCSS;
+cssEditor.style.display = 'block';
+if (stylusStudioPanel) {
+applyStudioUI(defaultStylusSettings);
+stylusStudioPanel.style.display = 'flex';
+}
+const resetGrayFrameColor = document.getElementById('grayFrameColor');
+const resetGrayFrameMonarchColor = document.getElementById('grayFrameMonarchColor');
+if (resetGrayFrameColor) resetGrayFrameColor.value = defaultStylusSettings.grayFrameColor;
+if (resetGrayFrameMonarchColor) resetGrayFrameMonarchColor.value = defaultStylusSettings.grayFrameMonarchColor;
+toggleCssBtn.classList.add('active');
+chrome.storage.local.set({
+stylusStudioSettings: { ...defaultStylusSettings },
+customStylusCSS: defaultCSS
+});
+});
+}
+
+            cssEditor.addEventListener('input', (e) => {
+                chrome.storage.local.set({ customStylusCSS: e.target.value });
+            });
+
+          const savedStudio = Object.assign({}, defaultStylusSettings, result.stylusStudioSettings || {});
         applyStudioUI(savedStudio);
     const escapeRegExp = (str) => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const upsertCssRule = (cssText, selector, newRule) => {
