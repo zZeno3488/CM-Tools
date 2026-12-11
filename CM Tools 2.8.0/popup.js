@@ -360,7 +360,9 @@ grayFrameText: studioInputs.grayFrameText?.value ?? defaultStylusSettings.grayFr
             glowIntensity: Number(studioInputs.glowIntensity?.value ?? defaultStylusSettings.glowIntensity),
             opacity: Number(studioInputs.opacity?.value ?? defaultStylusSettings.opacity)
         });
+          if (toggleCssBtn && cssEditor) {  
             toggleCssBtn.addEventListener('click', () => {
+                if (!cssEditor) return;
 const isHidden = cssEditor.style.display === 'none' || cssEditor.style.display === '';
 cssEditor.style.display = isHidden ? 'block' : 'none';
 if (stylusStudioPanel) {
@@ -368,11 +370,14 @@ stylusStudioPanel.style.display = isHidden ? 'flex' : 'none';
 }
 toggleCssBtn.classList.toggle('active', isHidden);
 });
+          }
 
 if (resetCssBtn) {
 resetCssBtn.addEventListener('click', () => {
+    if (cssEditor) {
 cssEditor.value = defaultCSS;
 cssEditor.style.display = 'block';
+    }
 if (stylusStudioPanel) {
 applyStudioUI(defaultStylusSettings);
 stylusStudioPanel.style.display = 'flex';
@@ -385,7 +390,7 @@ const resetGrayFrameColorHex = document.getElementById('grayFrameColorHex');
 if (resetGrayFrameText) resetGrayFrameText.value = defaultStylusSettings.grayFrameText;
 if (resetGrayFrameColorHex) resetGrayFrameColorHex.value = defaultStylusSettings.grayFrameColor;
 if (resetGrayFrameMonarchColor) resetGrayFrameMonarchColor.value = defaultStylusSettings.grayFrameMonarchColor;
-toggleCssBtn.classList.add('active');
+if (toggleCssBtn) toggleCssBtn.classList.add('active');
 chrome.storage.local.set({
 stylusStudioSettings: { ...defaultStylusSettings },
 customStylusCSS: defaultCSS
@@ -393,9 +398,11 @@ customStylusCSS: defaultCSS
 });
 }
 
+          if (cssEditor) {  
             cssEditor.addEventListener('input', (e) => {
                 chrome.storage.local.set({ customStylusCSS: e.target.value });
             });
+          }
 
           const savedStudio = Object.assign({}, defaultStylusSettings, result.stylusStudioSettings || {});
         applyStudioUI(savedStudio);
