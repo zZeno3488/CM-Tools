@@ -11,6 +11,12 @@
   const LINE_DEFAULT_WIDTH = 160;
   const LINE_HIT_TOLERANCE = 9;
   const MIN_RECT_SIZE = 10;
+const MIN_RULER_SIZE = 20;
+const RULER_DRAG_MIN = 6;
+const RULER_ROTATE_OFFSET_MAX = 28;
+const RULER_LINE_HIT_TOLERANCE = 9;
+const RULER_HANDLE_HIT_RADIUS = 12;
+  
   const MIN_LINE_WIDTH = 20;
   const DRAG_THRESHOLD = 3;
   const CLEAN_DENOMS = [2, 3, 4, 5, 6, 8, 9, 10, 12];
@@ -281,6 +287,86 @@
     return { num: n100 / g100, den: 100 / g100 };
   }
 
+  function worldToLocal(ruler, px, py) {
+    const dx = px - ruler.cx;
+    const dy = py - ruler.cy;
+    const cos = Math.cos(-ruler.angle);
+    const sin = Math.sin(-ruler.angle);
+    return {
+      x: dx * cos - dy * sin,
+      y: dx * sin + dy * cos
+    };
+  }
+
+  function localToWorld(ruler, lx, ly) {
+    const cos = Math.cos(ruler.angle);
+    const sin = Math.sin(ruler.angle);
+    return {
+      x: ruler.cx + lx * cos - ly * sin,
+      y: ruler.cy + lx * sin + ly * cos
+    };
+  }
+
+  function normalizeAngleRad(rad) {
+    let a = rad % (Math.PI * 2);
+    if (a > Math.PI) a -= Math.PI * 2;
+    if (a <= -Math.PI) a += Math.PI * 2;
+    return a;
+  }
+
+  function normalizeAngleDeg(deg) {
+    let d = deg % 360;
+    if (d > 180) d -= 360;
+    if (d <= -180) d += 360;
+    return d;
+  }
+
+  function getRulerRotateOffset(ruler) {
+    return Math.min(ruler.height / 3, RULER_ROTATE_OFFSET_MAX);
+  }
+
+  function hitTestRulerHandle(ruler, px, py) {
+    const local = worldToLocal(ruler, px, py);
+    const rotY = getRulerRotateOffset(ruler);
+    if (Math.hypot(local.x, local.y - rotY) <= RULER_HANDLE_HIT_RADIUS) return "rotate";
+    const hw = ruler.width / 2;
+    const hh = ruler.height / 2;
+    if (Math.hypot(local.x + hw, local.y + hh) <= RULER_HANDLE_HIT_RADIUS) return "tl";
+    if (Math.hypot(local.x - hw, local.y - hh) <= RULER_HANDLE_HIT_RADIUS) return "br";
+    if (Math.hypot(local.x, local.y) <= RULER_HANDLE_HIT_RADIUS) return "move";
+    return null;
+  }
+
+  function isPointOnRuler(ruler, px, py) {
+    const local = worldToLocal(ruler, px, py);
+    const hw = ruler.width / 2;
+    const hh = ruler.height / 2;
+    if (Math.abs(local.x) > hw + RULER_LINE_HIT_TOLERANCE) return false;
+    const offsets = [-hh, -ruler.height / 6, 0, ruler.height / 6, hh];
+    for (let i = 0; i < offsets.length; i += 1) {
+      if (Math.abs(local.y - offsets[i]) <= RULER_LINE_HIT_TOLERANCE) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function findRulerAtPoint(px, py) {
+    if (state.selectedLineId !== null) {
+      const sel = state.lines.find((r) => r.id === state.selectedLineId);
+      if (sel && (hitTestRulerHandle(sel, px, py) || isPointOnRuler(sel, px, py))) {
+        return sel;
+      }
+    }
+    for (let i = state.lines.length - 1; i >= 0; i -= 1) {
+      const ruler = state.lines[i];
+      if (isPointOnRuler(ruler, px, py)) {
+        return ruler;
+      }
+    }
+    return null;
+  }
+
   function getSortedLines() {
     return state.lines.slice().sort((a, b) => a.y - b.y);
   }
@@ -547,21 +633,19 @@
 
       state.telemetryFooter.textContent = "Drag handles to resize \u00B7 Drag center to move";
     } else {
-      const sorted = getSortedLines();
-      if (sorted.length < 2) {
-        addTelemetryRow(body, "Lines", String(sorted.length));
-        addTelemetryRow(body, "Segments", sorted.length === 0 ? "Draw 2+ lines" : "Draw 1+ more line");
+    const selected = state.lines.find((r) => r.id === state.selectedLineId) || null;
+      if (!selected) {
+        addTelemetryRow(body, "Rulers", String(state.lines.length));
+        state.telemetryFooter.textContent = "Click a line to select \u00B7 Drag to draw more";
       } else {
-        const totalSpan = sorted[sorted.length - 1].y - sorted[0].y;
-        for (let i = 0; i < sorted.length - 1; i += 1) {
-          const gap = sorted[i + 1].y - sorted[i].y;
-          const ratio = totalSpan > 0 ? gap / totalSpan : 0;
-          const frac = reduceToCleanFraction(ratio);
-          const pct = (ratio * 100).toFixed(1) + "%";
-          addTelemetryRow(body, "Segment " + (i + 1) + "\u2013" + (i + 2), frac.num + "/" + frac.den + " (" + pct + ")");
-        }
+        const rawDeg = Math.round(normalizeAngleDeg((selected.angle * 180) / Math.PI));
+        const deg = rawDeg === 0 ? 0 : rawDeg;
+        addTelemetryRow(body, "Angle", deg + "\u00B0");
+        addTelemetryRow(body, "Width", Math.round(selected.width) + " px");
+        addTelemetryRow(body, "Height", Math.round(selected.height) + " px");
+        state.telemetryFooter.textContent =
+          "Drag side dot to rotate \u00B7 Drag ends to resize \u00B7 Drag center to move";
       }
-      state.telemetryFooter.textContent = "Click a line to select \u00B7 Drag to draw more";
     }
   }
 
@@ -741,47 +825,64 @@
       return;
     }
 
-    if (state.selectedLineId !== null) {
-      const selLine = state.lines.find((l) => l.id === state.selectedLineId);
-      if (selLine) {
-        const side = hitTestLineHandle(selLine, px, py);
-        if (side) {
+   if (state.selectedLineId !== null) {
+      const selRuler = state.lines.find((r) => r.id === state.selectedLineId);
+      if (selRuler) {
+        const handle = hitTestRulerHandle(selRuler, px, py);
+        if (handle === "rotate") {
           state.interaction = {
-            type: "resize-line",
-            lineId: selLine.id,
-            side,
+            type: "rotate-ruler",
+            rulerId: selRuler.id
+          };
+          return;
+        }
+        if (handle === "tl" || handle === "br") {
+          const anchorWorld =
+            handle === "tl"
+              ? localToWorld(selRuler, selRuler.width / 2, selRuler.height / 2)
+              : localToWorld(selRuler, -selRuler.width / 2, -selRuler.height / 2);
+          state.interaction = {
+            type: "resize-ruler",
+            rulerId: selRuler.id,
+            handle,
+            anchorWorld
+          };
+          return;
+        }
+        if (handle === "move") {
+          state.interaction = {
+            type: "move-ruler",
+            rulerId: selRuler.id,
             startX: px,
-            origX1: selLine.x1,
-            origX2: selLine.x2
+            startY: py,
+            origCx: selRuler.cx,
+            origCy: selRuler.cy
           };
           return;
         }
       }
-    }
+   }
 
-    const hitLine = findLineAtPoint(px, py);
-    if (hitLine) {
-      state.selectedLineId = hitLine.id;
+   const hitRuler = findRulerAtPoint(px, py);
+    if (hitRuler) {
+      state.selectedLineId = hitRuler.id;
       state.interaction = {
-        type: "move-line",
-        lineId: hitLine.id,
+        type: "move-ruler",
+        rulerId: hitRuler.id,
         startX: px,
         startY: py,
-        origX1: hitLine.x1,
-        origX2: hitLine.x2,
-        origY: hitLine.y
+        origCx: hitRuler.cx,
+        origCy: hitRuler.cy
       };
       updateUI();
       render();
       return;
     }
 
-    const newLine = { id: state.nextId++, x1: px, x2: px, y: clamp(py, 0, state.vh) };
-    state.lines.push(newLine);
-    state.selectedLineId = newLine.id;
+   state.selectedLineId = null;
     state.interaction = {
-      type: "draw-line",
-      lineId: newLine.id,
+      type: "draw-ruler",
+      rulerId: null,
       startX: px,
       startY: py
     };
@@ -883,42 +984,91 @@
       return;
     }
 
-    if (inter.type === "draw-line") {
-      const line = state.lines.find((l) => l.id === inter.lineId);
-      if (!line) return;
-      line.x1 = Math.min(inter.startX, px);
-      line.x2 = Math.max(inter.startX, px);
-      updateTelemetry();
-      render();
-      return;
-    }
-
-    if (inter.type === "move-line") {
-      const line = state.lines.find((l) => l.id === inter.lineId);
-      if (!line) return;
+   if (inter.type === "draw-ruler") {
       const dx = px - inter.startX;
       const dy = py - inter.startY;
-      const width = inter.origX2 - inter.origX1;
-      const nx1 = clamp(inter.origX1 + dx, 0, Math.max(0, state.vw - width));
-      line.x1 = nx1;
-      line.x2 = nx1 + width;
-      line.y = clamp(inter.origY + dy, 0, state.vh);
-      updateTelemetry();
-      render();
-      return;
-    }
-
-    if (inter.type === "resize-line") {
-      const line = state.lines.find((l) => l.id === inter.lineId);
-      if (!line) return;
-      if (inter.side === "left") {
-        line.x1 = clamp(px, 0, line.x2 - MIN_LINE_WIDTH);
+      if (inter.rulerId === null) {
+        if (Math.hypot(dx, dy) < RULER_DRAG_MIN) return;
+        const w = Math.max(MIN_RULER_SIZE, Math.abs(dx));
+        const h = Math.max(MIN_RULER_SIZE, Math.abs(dy));
+        const sx = dx >= 0 ? 1 : -1;
+        const sy = dy >= 0 ? 1 : -1;
+        const newRuler = {
+          id: state.nextId++,
+          cx: inter.startX + (sx * w) / 2,
+          cy: inter.startY + (sy * h) / 2,
+          width: w,
+          height: h,
+          angle: 0
+        };
+        state.lines.push(newRuler);
+        state.selectedLineId = newRuler.id;
+        inter.rulerId = newRuler.id;
       } else {
-        line.x2 = clamp(px, line.x1 + MIN_LINE_WIDTH, state.vw);
+        const ruler = state.lines.find((r) => r.id === inter.rulerId);
+        if (!ruler) return;
+        const w = Math.max(MIN_RULER_SIZE, Math.abs(dx));
+        const h = Math.max(MIN_RULER_SIZE, Math.abs(dy));
+        const sx = dx >= 0 ? 1 : -1;
+        const sy = dy >= 0 ? 1 : -1;
+        ruler.width = w;
+        ruler.height = h;
+        ruler.cx = inter.startX + (sx * w) / 2;
+        ruler.cy = inter.startY + (sy * h) / 2;
       }
       updateTelemetry();
       render();
+      return;
     }
+
+    if (inter.type === "move-ruler") {
+      const ruler = state.lines.find((r) => r.id === inter.rulerId);
+      if (!ruler) return;
+      ruler.cx = inter.origCx + (px - inter.startX);
+      ruler.cy = inter.origCy + (py - inter.startY);
+      updateTelemetry();
+      render();
+      return;
+    }
+
+    if (inter.type === "rotate-ruler") {
+      const ruler = state.lines.find((r) => r.id === inter.rulerId);
+      if (!ruler) return;
+      const rawAngle = Math.atan2(py - ruler.cy, px - ruler.cx) - Math.PI / 2;
+      ruler.angle = normalizeAngleRad(rawAngle);
+      updateTelemetry();
+      render();
+      return;
+    }
+
+   if (inter.type === "resize-ruler") {
+      const ruler = state.lines.find((r) => r.id === inter.rulerId);
+      if (!ruler) return;
+      const cos = Math.cos(ruler.angle);
+      const sin = Math.sin(ruler.angle);
+      const vx = px - inter.anchorWorld.x;
+      const vy = py - inter.anchorWorld.y;
+      const projX = vx * cos + vy * sin;
+      const projY = -vx * sin + vy * cos;
+      if (inter.handle === "br") {
+        const newW = Math.max(MIN_RULER_SIZE, projX);
+        const newH = Math.max(MIN_RULER_SIZE, projY);
+        ruler.width = newW;
+        ruler.height = newH;
+        ruler.cx = inter.anchorWorld.x + (newW / 2) * cos - (newH / 2) * sin;
+        ruler.cy = inter.anchorWorld.y + (newW / 2) * sin + (newH / 2) * cos;
+      } else {
+        const newW = Math.max(MIN_RULER_SIZE, -projX);
+        const newH = Math.max(MIN_RULER_SIZE, -projY);
+        ruler.width = newW;
+        ruler.height = newH;
+        ruler.cx = inter.anchorWorld.x - (newW / 2) * cos + (newH / 2) * sin;
+        ruler.cy = inter.anchorWorld.y - (newW / 2) * sin - (newH / 2) * cos;
+      }
+      updateTelemetry();
+      render();
+      return;
+   }
   }
 
   function handleWindowMouseUp(e) {
@@ -952,17 +1102,14 @@
       return;
     }
 
-    if (inter.type === "draw-line") {
-      const line = state.lines.find((l) => l.id === inter.lineId);
-      if (line && Math.abs(e.clientX - inter.startX) <= DRAG_THRESHOLD) {
-        const half = LINE_DEFAULT_WIDTH / 2;
-        const x1 = clamp(inter.startX - half, 0, Math.max(0, state.vw - LINE_DEFAULT_WIDTH));
-        line.x1 = x1;
-        line.x2 = Math.min(state.vw, x1 + LINE_DEFAULT_WIDTH);
+   if (inter.type === "draw-ruler") {
+      if (inter.rulerId === null) {
+        state.selectedLineId = null;
       }
       updateUI();
       render();
-    }
+      return;
+   }
   }
 
   function updateHoverCursor(px, py) {
@@ -989,15 +1136,26 @@
       }
       state.canvas.style.cursor = state.rects.length >= 2 ? "default" : "crosshair";
     } else {
-      if (state.selectedLineId !== null) {
-        const selLine = state.lines.find((l) => l.id === state.selectedLineId);
-        if (selLine && hitTestLineHandle(selLine, px, py)) {
-          state.canvas.style.cursor = "ew-resize";
-          return;
+    if (state.selectedLineId !== null) {
+        const selRuler = state.lines.find((r) => r.id === state.selectedLineId);
+        if (selRuler) {
+          const handle = hitTestRulerHandle(selRuler, px, py);
+          if (handle === "rotate") {
+            state.canvas.style.cursor = "grab";
+            return;
+          }
+          if (handle === "tl" || handle === "br") {
+            state.canvas.style.cursor = "nwse-resize";
+            return;
+          }
+          if (handle === "move") {
+            state.canvas.style.cursor = "move";
+            return;
+          }
         }
       }
-      const hitLine = findLineAtPoint(px, py);
-      state.canvas.style.cursor = hitLine ? "move" : "crosshair";
+      const hitRuler = findRulerAtPoint(px, py);
+      state.canvas.style.cursor = hitRuler ? "move" : "crosshair";
     }
   }
 
@@ -1073,85 +1231,168 @@
     }
   }
 
-  function renderLines(ctx) {
+   function drawAllFiveLineRulers(ctx) {
+     if (!state.lines || state.lines.length === 0) return;
     for (let i = 0; i < state.lines.length; i += 1) {
-      const line = state.lines[i];
-      const isSelected = line.id === state.selectedLineId;
-      ctx.save();
-      if (isSelected) {
-        ctx.shadowColor = "#facc15";
-        ctx.shadowBlur = 10;
-      }
-      ctx.strokeStyle = "#ef4444";
-      ctx.lineWidth = isSelected ? 3 : 2.5;
-      ctx.beginPath();
-      ctx.moveTo(line.x1, line.y);
-      ctx.lineTo(line.x2, line.y);
-      ctx.stroke();
-
-      ctx.shadowBlur = 0;
-      const ends = [line.x1, line.x2];
-      for (let j = 0; j < ends.length; j += 1) {
-        ctx.beginPath();
-        ctx.arc(ends[j], line.y, HANDLE_RADIUS, 0, Math.PI * 2);
-        if (isSelected) {
-          ctx.fillStyle = "#ffffff";
-          ctx.strokeStyle = "#ef4444";
-          ctx.lineWidth = 2;
-          ctx.fill();
-          ctx.stroke();
-        } else {
-          ctx.fillStyle = "#ef4444";
-          ctx.fill();
-        }
-      }
-      ctx.restore();
-    }
-
-    if (!state.badgeLayer) return;
-    state.badgeLayer.innerHTML = "";
-    const sorted = getSortedLines();
-    if (sorted.length < 2) return;
-
-    const totalSpan = sorted[sorted.length - 1].y - sorted[0].y;
-    for (let i = 0; i < sorted.length - 1; i += 1) {
-      const a = sorted[i];
-      const b = sorted[i + 1];
-      const gap = b.y - a.y;
-      const ratio = totalSpan > 0 ? gap / totalSpan : 0;
-      const frac = reduceToCleanFraction(ratio);
-
-      const overlapLeft = Math.max(a.x1, b.x1);
-      const overlapRight = Math.min(a.x2, b.x2);
-      const cx =
-        overlapLeft <= overlapRight
-          ? (overlapLeft + overlapRight) / 2
-          : ((a.x1 + a.x2) / 2 + (b.x1 + b.x2) / 2) / 2;
-      const cy = (a.y + b.y) / 2;
-
-      const badge = document.createElement("div");
-      badge.className = "cm-fraction-badge";
-      badge.style.left = cx + "px";
-      badge.style.top = cy + "px";
-
-      const numSpan = document.createElement("span");
-      numSpan.textContent = String(frac.num);
-      const barSpan = document.createElement("span");
-      barSpan.style.width = "100%";
-      barSpan.style.height = "1px";
-      barSpan.style.background = "currentColor";
-      barSpan.style.display = "block";
-      barSpan.style.margin = "1px 0";
-      const denSpan = document.createElement("span");
-      denSpan.textContent = String(frac.den);
-
-      badge.appendChild(numSpan);
-      badge.appendChild(barSpan);
-      badge.appendChild(denSpan);
-      state.badgeLayer.appendChild(badge);
+      const ruler = state.lines[i];
+      const isSelected = ruler.id === state.selectedLineId;
+      drawFiveLineRuler(ctx, ruler, isSelected);
     }
   }
 
+  function drawFiveLineRuler(ctx, ruler, isSelected) {
+    if (!ruler) return;
+    const hw = ruler.width / 2;
+    const hh = ruler.height / 2;
+    const yOffsets = [-hh, -ruler.height / 6, 0, ruler.height / 6, hh];
+
+    ctx.save();
+    ctx.translate(ruler.cx, ruler.cy);
+    ctx.rotate(ruler.angle || 0);
+
+    ctx.strokeStyle = "#ff2a2a";
+    ctx.lineWidth = 2;
+    ctx.fillStyle = "#ff2a2a";
+
+    for (let i = 0; i < yOffsets.length; i += 1) {
+      const y = yOffsets[i];
+      ctx.beginPath();
+      ctx.moveTo(-hw, y);
+      ctx.lineTo(hw, y);
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(-hw, y, 3, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.arc(hw, y, 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    if (!isSelected) {
+      const badges = [
+        { y: -ruler.height / 6, label: "⅓" },
+        { y: 0, label: "½" },
+        { y: ruler.height / 6, label: "⅔" }
+      ];
+      const badgeSize = 20;
+      const badgeHalf = badgeSize / 2;
+      const badgeRadius = 4;
+
+      ctx.font = "bold 12px -apple-system, BlinkMacSystemFont, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+
+      for (let i = 0; i < badges.length; i += 1) {
+        const b = badges[i];
+        const bx = -badgeHalf;
+        const by = b.y - badgeHalf;
+
+        ctx.beginPath();
+        ctx.moveTo(bx + badgeRadius, by);
+        ctx.lineTo(bx + badgeSize - badgeRadius, by);
+        ctx.quadraticCurveTo(bx + badgeSize, by, bx + badgeSize, by + badgeRadius);
+        ctx.lineTo(bx + badgeSize, by + badgeSize - badgeRadius);
+        ctx.quadraticCurveTo(bx + badgeSize, by + badgeSize, bx + badgeSize - badgeRadius, by + badgeSize);
+        ctx.lineTo(bx + badgeRadius, by + badgeSize);
+        ctx.quadraticCurveTo(bx, by + badgeSize, bx, by + badgeSize - badgeRadius);
+        ctx.lineTo(bx, by + badgeRadius);
+        ctx.quadraticCurveTo(bx, by, bx + badgeRadius, by);
+        ctx.closePath();
+
+        ctx.fillStyle = "#ffe600";
+        ctx.fill();
+        ctx.lineWidth = 1;
+        ctx.strokeStyle = "#111111";
+        ctx.stroke();
+
+        ctx.fillStyle = "#111111";
+        ctx.fillText(b.label, 0, b.y + 0.5);
+      }
+    } else {
+      const resizeSize = 10;
+      const resizeHalf = resizeSize / 2;
+      const resizeCoords = [
+        { x: -hw, y: -hh },
+        { x: hw, y: hh }
+      ];
+
+      for (let i = 0; i < resizeCoords.length; i += 1) {
+        const pt = resizeCoords[i];
+        ctx.fillStyle = "#ffffff";
+        ctx.strokeStyle = "#ff2a2a";
+        ctx.lineWidth = 2;
+        ctx.fillRect(pt.x - resizeHalf, pt.y - resizeHalf, resizeSize, resizeSize);
+        ctx.strokeRect(pt.x - resizeHalf, pt.y - resizeHalf, resizeSize, resizeSize);
+      }
+
+      const moveRadius = 8;
+      ctx.beginPath();
+      ctx.arc(0, 0, moveRadius, 0, Math.PI * 2);
+      ctx.fillStyle = "#ffffff";
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = "#ff2a2a";
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(-4, 0);
+      ctx.lineTo(4, 0);
+      ctx.moveTo(0, -4);
+      ctx.lineTo(0, 4);
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = "#ff2a2a";
+      ctx.stroke();
+
+      const rotY = getRulerRotateOffset(ruler);
+      const rotRadius = 8;
+
+      ctx.beginPath();
+      ctx.moveTo(0, -hh);
+      ctx.lineTo(0, rotY);
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = "#ff2a2a";
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(0, rotY, rotRadius, 0, Math.PI * 2);
+      ctx.fillStyle = "#ffffff";
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = "#ff2a2a";
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(0, rotY, 4, -Math.PI * 0.75, Math.PI * 0.5);
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = "#ff2a2a";
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(2.8, rotY - 4.2);
+      ctx.lineTo(4.2, rotY - 1.5);
+      ctx.lineTo(1.2, rotY - 1.8);
+      ctx.closePath();
+      ctx.fillStyle = "#ff2a2a";
+      ctx.fill();
+
+      const deg = Math.round(normalizeAngleDeg(((ruler.angle || 0) * 180) / Math.PI));
+      const degText = `${deg}°`;
+      ctx.font = "bold 11px -apple-system, BlinkMacSystemFont, sans-serif";
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      const labelX = rotRadius + 6;
+      const textWidth = ctx.measureText(degText).width;
+      ctx.fillStyle = "rgba(17, 17, 17, 0.85)";
+      ctx.fillRect(labelX - 4, rotY - 9, textWidth + 8, 18);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillText(degText, labelX, rotY + 0.5);
+    }
+
+    ctx.restore();
+  }
+  
   function render() {
     if (!state.mounted || !state.ctx) return;
     state.ctx.clearRect(0, 0, state.vw, state.vh);
@@ -1160,7 +1401,7 @@
     if (state.mode === MODES.RECT) {
       renderRects(state.ctx);
     } else {
-      renderLines(state.ctx);
+      drawAllFiveLineRulers(state.ctx);
     }
   }
 
