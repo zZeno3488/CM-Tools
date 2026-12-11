@@ -18,7 +18,7 @@ document.addEventListener('DOMContentLoaded', () => {
         keyShield: '3',
         keyTiered: '1',
         keyOk: ' ',
-        keyScrollTop: 'w'
+        keyScrollTop: 'w', keyScrollGrayEnd: 'q'
     };
 
     const defaultCSS = `/* Optional Tag Styling */
@@ -616,7 +616,7 @@ const hlItalic = document.getElementById('hlItalic');
 const hlUnderline = document.getElementById('hlUnderline');
 const hlBgColor = document.getElementById('hlBgColor');
 const hlBgColorHex = document.getElementById('hlBgColorHex');
-const hlEyedropperBtn = document.getElementById('hlEyedropperBtn');
+const hlEyedropperBtn = document.getElementById('hlEyedropperBtn'); const hlFontSize = document.getElementById('hlFontSize'); const hlFontSizeReset = document.getElementById('hlFontSizeReset');
 const saveHlRules = () => {
 chrome.storage.local.set({ textHighlighterRules: hlRules });
 };
@@ -665,7 +665,7 @@ hlLivePreview.style.backgroundColor = bg;
 hlLivePreview.style.color = getContrastTextColor(bg);
 hlLivePreview.style.fontWeight = rule.bold ? 'bold' : 'normal';
 hlLivePreview.style.fontStyle = rule.italic ? 'italic' : 'normal';
-hlLivePreview.style.textDecoration = rule.underline ? 'underline' : 'none';
+hlLivePreview.style.textDecoration = rule.underline ? 'underline' : 'none'; const parsedFs = parseInt(rule.fontSize, 10); hlLivePreview.style.fontSize = (!isNaN(parsedFs) && parsedFs >= 8 && parsedFs <= 48) ? (parsedFs + 'px') : '';
 };
 const setHlStyleControlState = (el, active) => {
 if (!el) return;
@@ -696,7 +696,7 @@ if (hlPagePattern) hlPagePattern.value = rule.matchValue !== undefined ? rule.ma
 const bg = (rule.backgroundColor || '#FFFF00').toLowerCase();
 if (hlBgColor) hlBgColor.value = /^#[0-9a-f]{6}$/i.test(bg) ? bg : '#ffff00';
 if (hlBgColorHex) hlBgColorHex.value = rule.backgroundColor || '#FFFF00';
-setHlStyleControlState(hlBold, rule.bold);
+setHlStyleControlState(hlBold, rule.bold); if (hlFontSize) { const fs = parseInt(rule.fontSize, 10); hlFontSize.value = (!isNaN(fs) && fs >= 8 && fs <= 48) ? String(fs) : ''; }
 setHlStyleControlState(hlItalic, rule.italic);
 setHlStyleControlState(hlUnderline, rule.underline);
 validateHlRegex(rule);
@@ -807,7 +807,7 @@ matchValue: 'uhgzgnb.com',
 backgroundColor: '#FFFF00',
 bold: false,
 italic: false,
-underline: false
+underline: false, fontSize: ''
 };
 hlRules.push(newRule);
 activeHlRuleId = newRule.id;
@@ -875,7 +875,7 @@ saveHlRules();
 };
 bindHlStyle(hlBold, 'bold');
 bindHlStyle(hlItalic, 'italic');
-bindHlStyle(hlUnderline, 'underline');
+bindHlStyle(hlUnderline, 'underline'); if (hlFontSize) { const onHlFontSize = (clampVal) => { const rule = getActiveHlRule(); if (!rule) return; const raw = String(hlFontSize.value || '').trim(); if (raw === '') { rule.fontSize = ''; } else { const num = parseInt(raw, 10); if (!isNaN(num)) { const clamped = Math.min(48, Math.max(8, num)); rule.fontSize = clamped; if (clampVal) hlFontSize.value = String(clamped); } } updateHlLivePreview(rule); saveHlRules(); }; hlFontSize.addEventListener('input', () => onHlFontSize(false)); hlFontSize.addEventListener('change', () => onHlFontSize(true)); } if (hlFontSizeReset) { hlFontSizeReset.addEventListener('click', () => { const rule = getActiveHlRule(); if (hlFontSize) hlFontSize.value = ''; if (!rule) return; rule.fontSize = ''; updateHlLivePreview(rule); saveHlRules(); }); }
 if (hlBgColor) {
 const onHlColorPicker = () => {
 const rule = getActiveHlRule();
