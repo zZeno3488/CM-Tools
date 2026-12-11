@@ -307,6 +307,12 @@
     }
     if (rule.underline) {
       mark.style.textDecoration = 'underline';
+    } 
+    if (rule.fontSize !== undefined && rule.fontSize !== null && rule.fontSize !== '') {
+      const size = Number(rule.fontSize);
+      if (Number.isFinite(size) && size >= 8 && size <= 48) {
+        mark.style.setProperty('font-size', `${size}px`, 'important');
+      }
     }
     return mark;
   }
