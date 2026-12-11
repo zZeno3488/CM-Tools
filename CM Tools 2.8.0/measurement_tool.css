@@ -370,3 +370,21 @@
   text-align: center !important;
   font-style: italic !important;
 }
+
+/* 5-Line Proportional Ruler Telemetry Hint */
+.cm-telemetry-empty-hint {
+  padding: 6px 8px !important;
+  border-radius: 8px !important;
+  background: rgba(255, 245, 196, 0.58) !important;
+  border: 1px solid rgba(230, 103, 103, 0.25) !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  color: #5b3a2e !important;
+  text-align: center !important;
+}
+
+.cm-telemetry-angle-value {
+  font-weight: 700 !important;
+  color: #d64545 !important;
+  font-variant-numeric: tabular-nums !important;
+}
