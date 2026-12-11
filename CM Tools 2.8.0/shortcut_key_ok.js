@@ -8,7 +8,8 @@
         keyShield: '3',
         keyTiered: '1',
         keyOk: ' ',
-        keyScrollTop: 'w'
+        keyScrollTop: 'w',
+        keyScrollGrayEnd: 'q'
     };
 
     chrome.storage.local.get(['enableShortcuts', ...Object.keys(keyMap)], (res) => {
@@ -74,7 +75,42 @@
             const listEl = document.querySelector('.ant-tabs-tabpane-active .screenshot-list, .ant-tabs-tabpane-active .live-screenshot-list-wrapper');
             if (listEl) listEl.scrollTo({ top: 0, behavior: 'smooth' });
         }
+    } 
+    function triggerScrollGrayEnd() {
+        let grayFrames = document.querySelectorAll('.ant-tabs-tabpane-active .cv-bigo-figure.gray');
+        if (!grayFrames || grayFrames.length === 0) {
+         grayFrames = document.querySelectorAll('.cv-bigo-figure.gray');
+        }
+        if (!grayFrames || grayFrames.length === 0) return;
+        const lastGray = grayFrames[grayFrames.length - 1];
+        let scrollContainer = document.querySelector('.ant-tabs-tabpane-active .live-screenshot-list-wrapper, .ant-tabs-tabpane-active .screenshot-list');
+        if (!scrollContainer || scrollContainer.scrollHeight <= scrollContainer.clientHeight) {
+         scrollContainer = null;
+         let parent = lastGray.parentElement;
+         while (parent && parent !== document.body && parent !== document.documentElement) {
+         const style = window.getComputedStyle(parent);
+         const overflowY = style ? style.overflowY : '';
+         if ((overflowY === 'auto' || overflowY === 'scroll' || overflowY === 'overlay') && parent.scrollHeight > parent.clientHeight) {
+        
+             scrollContainer = parent; 
+             break;
+         }
+             parent = parent.parentElement;
+         }
+        }
+        if (scrollContainer && typeof scrollContainer.scrollTo === 'function') {
+            const containerRect = scrollContainer.getBoundingClientRect();
+            const targetRect = lastGray.getBoundingClientRect();
+            const targetScrollTop = scrollContainer.scrollTop + (targetRect.bottom - containerRect.bottom);
+            scrollContainer.scrollTo({ top: Math.max(0, targetScrollTop), behavior: 'smooth' });
+            } else if (typeof lastGray.scrollIntoView === 'function') {
+            lastGray.scrollIntoView({ behavior: 'smooth', block: 'end' });
+        }
+        const origOutline = lastGray.style.outline;
+        const origShadow = lastGray.style.boxShadow;
+        lastGray.style.outline = '2px solid #2CBFFF'; lastGray.style.boxShadow = '0 0 12px #2CBFFF'; setTimeout(() => { lastGray.style.outline = origOutline; lastGray.style.boxShadow = origShadow; }, 300);
     }
+             
 
     document.addEventListener('keydown', (e) => {
         if (!isShortcutsEnabled) return;
@@ -91,7 +127,7 @@
 
         if (pressed === keyMap.keyScrollTop.toLowerCase()) {
             e.preventDefault();
-            triggerScrollToTop();
+            triggerScrollToTop(); } else if (pressed === keyMap.keyScrollGrayEnd.toLowerCase()) { e.preventDefault(); triggerScrollGrayEnd();
         } else if (pressed === keyMap.keyIgnore.toLowerCase()) {
             e.preventDefault();
             const btn = findButtonByText(['ignore']);
