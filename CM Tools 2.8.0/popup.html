@@ -7,11 +7,11 @@
         *, *::before, *::after { box-sizing: border-box; }
         html, body {
             margin: 0;
-            width: 340px;
-            min-width: 300px;
+            width: 350px;
+            min-width: 320px;
             max-width: 100vw;
             height: auto;
-            min-height: 200px;
+            min-height: 260px;
             max-height: 600px;
             overflow-y: auto;
             overflow-x: hidden;
@@ -25,7 +25,7 @@
         html::-webkit-scrollbar-thumb, body::-webkit-scrollbar-thumb { background: #00ffff; border-radius: 3px; }
         html::-webkit-scrollbar-thumb:hover, body::-webkit-scrollbar-thumb:hover { background: #66ffff; }
         body {
-            padding: 14px;
+            padding: 0 14px 14px 14px;
             font-family: 'Arial', sans-serif;
             font-size: 13px;
             scroll-behavior: smooth;
@@ -278,9 +278,9 @@
         #textHighlighterPanel .sub-row { flex-wrap: wrap; gap: 6px; } #hlBgColorHex { width: 70px; min-width: 0; max-width: 100%; } #hlBgColor { width: 32px; height: 24px; padding: 0; flex-shrink: 0; } #hlEyedropperBtn { flex-shrink: 0; }
         .hl-checkbox-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); width: 100%; min-width: 0; } .hl-checkbox-grid label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .hl-font-size-controls { display: flex; align-items: center; gap: 4px; min-width: 0; max-width: 100%; } #hlFontSize { width: 64px; min-width: 0; max-width: 100%; } .hl-unit-label { font-size: 11px; color: #aaa; flex-shrink: 0; } .hl-font-reset-btn { padding: 3px 8px; font-size: 11px; flex-shrink: 0; } #hlLivePreview { max-height: 72px; overflow: hidden; word-break: break-word; }
-    </style>
+    .sticky-header { position: sticky; top: 0; z-index: 20; background: #1e1e1e; padding: 14px 0 10px 0; margin-bottom: 10px; border-bottom: 1px solid #333; width: 100%; min-width: 0; } .sticky-header h3 { margin: 0 0 10px 0; padding-bottom: 0; border-bottom: none; } .tab-bar { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; background: #0d1b2a; border: 1px solid #415a77; border-radius: 8px; padding: 3px; width: 100%; min-width: 0; } .tab-btn { appearance: none; border: none; background: transparent; color: #94a3b8; font-family: inherit; font-size: 12px; font-weight: 600; padding: 6px 4px; border-radius: 6px; cursor: pointer; text-align: center; width: 100%; min-width: 0; transition: background-color 0.15s ease, color 0.15s ease; } .tab-btn:hover { color: #e2e8f0; background: rgba(65, 90, 119, 0.25); } .tab-btn[aria-selected="true"] { background: #00ffff; color: #0d1b2a; font-weight: 700; } .tab-panel { display: none; width: 100%; min-width: 0; } .tab-panel.active { display: block; } .tab-panel > *, .toggle-row, .config-box, .sub-config, .stylus-studio-panel, .hl-panel, .gray-frame-card { width: 100%; min-width: 0; max-width: 100%; } input:not([type="checkbox"]):not([type="radio"]):not([type="color"]), select, textarea { min-width: 0; max-width: 100%; } </style>
 </head><body>
-    <h3>CM Tools Menu</h3>
+    <header class="sticky-header"><h3>CM Tools Menu</h3><div class="tab-bar" role="tablist"><button type="button" class="tab-btn" role="tab" data-tab="audit" aria-controls="tab-audit" aria-selected="true">Audit</button><button type="button" class="tab-btn" role="tab" data-tab="visuals" aria-controls="tab-visuals" aria-selected="false">Visuals</button><button type="button" class="tab-btn" role="tab" data-tab="tools" aria-controls="tab-tools" aria-selected="false">Tools</button></div></header><div id="tab-audit" class="tab-panel active" role="tabpanel">
 
     <div class="toggle-row">
         <span class="label-text">Small Pending Widget</span>
@@ -443,7 +443,7 @@
         </label>
     </div>
 
-    <div class="section-title">MISC</div>
+    </div><div id="tab-visuals" class="tab-panel" role="tabpanel"><div class="section-title">MISC</div>
 
     <div class="toggle-row">
         <span class="label-text">Custom CSS (Stylus)</span>
@@ -553,31 +553,7 @@
 
     <textarea id="cssEditor" spellcheck="false" style="display: none;"></textarea>
 
-    <div class="toggle-row">
-        <span class="label-text">Rotatable 9-Grid</span>
-        <label class="switch">
-            <input type="checkbox" id="enableGridTool">
-            <span class="slider"></span>
-        </label>
-    </div>
-
-    <div class="toggle-row">
-        <span class="label-text">Digital Clock</span>
-        <label class="switch">
-            <input type="checkbox" id="enableClock">
-            <span class="slider"></span>
-        </label>
-    </div>
-
-    <div class="toggle-row">
-        <span class="label-text">Clock: 24-Hour Format</span>
-        <label class="switch">
-            <input type="checkbox" id="use24HourClock">
-            <span class="slider"></span>
-        </label>
-    </div>
-
-    <div class="toggle-row">
+       <div class="toggle-row">
         <span class="label-text">Tag Injector</span>
         <div class="row-actions">
             <input type="text" id="customTagText" placeholder="Tag..." style="width: 90px;">
@@ -588,28 +564,30 @@
         </div>
     </div>
 
-    <div class="toggle-row">
-        <span class="label-text">WhatsApp UID Lookup</span>
-        <label class="switch">
-            <input type="checkbox" id="enableWaUid">
-            <span class="slider"></span>
-        </label>
-    </div>
-    <div id="waUidConfigBox" class="sub-config" style="display: none;">
-        <div class="sub-row">
-            <span>Return Key</span>
-            <input type="text" id="keyReturnWa" placeholder="F9">
+ <div id="secretAuditBox" class="sub-config" style="display: none;">
+        <div class="toggle-row">
+            <span class="label-text">Working Time</span>
+            <div class="row-actions">
+                <input type="text" id="customWorkingTime" placeholder="08:00" style="width: 72px;">
+                <label class="switch">
+                    <input type="checkbox" id="enableWorkingTime">
+                    <span class="slider"></span>
+                </label>
+            </div>
+        </div>
+        <div class="toggle-row" style="margin-bottom: 0;">
+            <span class="label-text">Working Volume</span>
+            <div class="row-actions">
+                <input type="text" id="customWorkingVolume" placeholder="100" style="width: 72px;">
+                <label class="switch">
+                    <input type="checkbox" id="enableWorkingVolume">
+                    <span class="slider"></span>
+                </label>
+            </div>
         </div>
     </div>
 
-    <div class="toggle-row">
-        <span class="label-text">Measurement Tool (Alt+A)</span>
-        <label class="switch">
-            <input type="checkbox" id="measurementToolEnabled">
-            <span class="slider"></span>
-        </label>
-    </div>
-
+   
     <div class="toggle-row">
         <span class="label-text">Text Highlighter</span>
         <div class="row-actions">
@@ -658,29 +636,53 @@
         </div>
     </div>
 
-    <div id="secretAuditBox" class="sub-config" style="display: none;">
-        <div class="toggle-row">
-            <span class="label-text">Working Time</span>
-            <div class="row-actions">
-                <input type="text" id="customWorkingTime" placeholder="08:00" style="width: 72px;">
-                <label class="switch">
-                    <input type="checkbox" id="enableWorkingTime">
-                    <span class="slider"></span>
-                </label>
-            </div>
-        </div>
-        <div class="toggle-row" style="margin-bottom: 0;">
-            <span class="label-text">Working Volume</span>
-            <div class="row-actions">
-                <input type="text" id="customWorkingVolume" placeholder="100" style="width: 72px;">
-                <label class="switch">
-                    <input type="checkbox" id="enableWorkingVolume">
-                    <span class="slider"></span>
-                </label>
-            </div>
-        </div>
+   /div><div id="tab-tools" class="tab-panel" role="tabpanel"> <div class="toggle-row">
+        <span class="label-text">Measurement Tool (Alt+A)</span>
+        <label class="switch">
+            <input type="checkbox" id="measurementToolEnabled">
+            <span class="slider"></span>
+        </label>
     </div>
 
+    <div class="toggle-row">
+        <span class="label-text">Rotatable 9-Grid</span>
+        <label class="switch">
+            <input type="checkbox" id="enableGridTool">
+            <span class="slider"></span>
+        </label>
+    </div>
+
+    <div class="toggle-row">
+        <span class="label-text">Digital Clock</span>
+        <label class="switch">
+            <input type="checkbox" id="enableClock">
+            <span class="slider"></span>
+        </label>
+    </div>
+
+    <div class="toggle-row">
+        <span class="label-text">Clock: 24-Hour Format</span>
+        <label class="switch">
+            <input type="checkbox" id="use24HourClock">
+            <span class="slider"></span>
+        </label>
+    </div>
+
+    <div class="toggle-row">
+        <span class="label-text">WhatsApp UID Lookup</span>
+        <label class="switch">
+            <input type="checkbox" id="enableWaUid">
+            <span class="slider"></span>
+        </label>
+    </div>
+    <div id="waUidConfigBox" class="sub-config" style="display: none;">
+        <div class="sub-row">
+            <span>Return Key</span>
+            <input type="text" id="keyReturnWa" placeholder="F9">
+        </div>
+    </div>
+    </div>
+    
     <script src="popup.js"></script>
 </body>
 </html>
