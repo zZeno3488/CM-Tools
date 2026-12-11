@@ -269,7 +269,15 @@
         .hl-error {
             color: #ff6b6b;
             font-size: 11px;
-        }
+        } /* hl-fixes */
+        #textHighlighterPanel, #textHighlighterPanel * { box-sizing: border-box; }
+        #textHighlighterPanel { overflow-x: hidden; max-width: 100%; min-width: 0; }
+        #textHighlighterPanel > *, #hlRuleForm > *, #textHighlighterPanel .sub-row, #textHighlighterPanel .sub-row > *, #textHighlighterPanel .hl-checkbox-grid > *, #textHighlighterPanel .hl-page-match-row > * { box-sizing: border-box; max-width: 100%; min-width: 0; }
+        #hlTextInput { width: 100%; min-width: 0; max-width: 100%; }
+        .hl-page-match-row { display: grid; grid-template-columns: minmax(0, 110px) minmax(0, 1fr); gap: 6px; width: 100%; min-width: 0; } #hlPageMatchType, #hlPagePattern { width: 100%; min-width: 0; max-width: 100%; }
+        #textHighlighterPanel .sub-row { flex-wrap: wrap; gap: 6px; } #hlBgColorHex { width: 70px; min-width: 0; max-width: 100%; } #hlBgColor { width: 32px; height: 24px; padding: 0; flex-shrink: 0; } #hlEyedropperBtn { flex-shrink: 0; }
+        .hl-checkbox-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); width: 100%; min-width: 0; } .hl-checkbox-grid label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .hl-font-size-controls { display: flex; align-items: center; gap: 4px; min-width: 0; max-width: 100%; } #hlFontSize { width: 64px; min-width: 0; max-width: 100%; } .hl-unit-label { font-size: 11px; color: #aaa; flex-shrink: 0; } .hl-font-reset-btn { padding: 3px 8px; font-size: 11px; flex-shrink: 0; } #hlLivePreview { max-height: 72px; overflow: hidden; word-break: break-word; }
     </style>
 </head><body>
     <h3>CM Tools Menu</h3>
@@ -385,7 +393,7 @@
         <div class="sub-row">
             <span>Scroll Top</span>
             <input type="text" id="keyScrollTop" placeholder="Home">
-        </div>
+        </div> <div class="sub-row"><span>Scroll Gray Frame End</span><input type="text" id="keyScrollGrayEnd" class="key-input" readonly title="Click to bind a new key"></div>
     </div>
 
     <div class="section-title">BUTTON LOCKOUTS</div>
@@ -625,7 +633,7 @@
                 <label><input type="checkbox" id="hlUseRegex"> Use Regex</label>
                 <label><input type="checkbox" id="hlAcrossElements"> Across Elements</label>
             </div>
-            <div class="sub-row">
+            <div class="hl-page-match-row">
                 <select id="hlPageMatchType">
                     <option value="all">All Pages</option>
                     <option value="contains">URL Contains</option>
@@ -646,7 +654,7 @@
                     <input type="text" id="hlBgColorHex" value="#ffff00" style="width: 72px; font-family: monospace;">
                     <button type="button" id="hlEyedropperBtn" class="btn-small">Pick</button>
                 </div>
-            </div>
+            </div> <div class="sub-row hl-font-size-row"><span>Font Size</span><div class="hl-font-size-controls"><input type="number" id="hlFontSize" min="8" max="48" placeholder="Auto"><span class="hl-unit-label">px</span><button type="button" id="hlFontSizeReset" class="btn-small hl-font-reset-btn">Auto</button></div></div>
         </div>
     </div>
 
