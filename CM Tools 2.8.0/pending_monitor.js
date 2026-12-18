@@ -1,7 +1,7 @@
 (function () {
     'use strict';
 
-    let config = { enablePendingWidget: true, enableLargeAlert: true };
+    let config = { enablePendingWidget: true, enableLargeAlert: false };
     
     chrome.storage.local.get(['enablePendingWidget', 'enableLargeAlert'], (result) => {
         if (result.enablePendingWidget !== undefined) config.enablePendingWidget = result.enablePendingWidget;
@@ -101,7 +101,7 @@
         if ('Notification' in window && Notification.permission === 'granted') {
             new Notification('🚨 High Pending Case Alert', {
                 body: `Attention: Pending queue has reached ${count} cases!`,
-                icon: 'icon.png'
+                icon: chrome.runtime.getURL('icon.png')
             });
         }
     }
