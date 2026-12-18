@@ -1,6 +1,22 @@
 (function () {
     'use strict';
 
+    const CM_EXT_SELECTOR = [
+        '#cm-redline-alert',
+        '#countdown-timer',
+        '#summary-box',
+        '#live-pending-widget',
+        '#large-pending-alert',
+        '#cm-digital-clock',
+        '#cm-health-reminder',
+        '#cm-measure-canvas',
+        '#cm-measure-control-panel',
+        '#cm-measure-telemetry-card',
+        '#audit-grid-canvas',
+        '.tag-label',
+        '.cm-text-highlight'
+    ].join(', ');
+
     let lockConfig = {
         "Ignore": true,
         "Punish": true,
@@ -51,6 +67,39 @@
     let activeFigureEl = null;
     let activeFigureSrc = null;
     let observerTimer = null;
+    let isUpdatingLockout = false;
+
+    function isExtensionNode(node) {
+        if (!node) return false;
+        const el = node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement;
+        if (!el || typeof el.closest !== 'function') return false;
+        return Boolean(el.closest(CM_EXT_SELECTOR));
+    }
+
+    function isExtensionMutation(mutations) {
+        if (!mutations || mutations.length === 0) return true;
+        for (let i = 0; i < mutations.length; i++) {
+            const m = mutations[i];
+            if (isExtensionNode(m.target)) continue;
+            if (m.type === 'childList') {
+                const added = m.addedNodes;
+                const removed = m.removedNodes;
+                if (added.length === 0 && removed.length === 0) continue;
+                let allExt = true;
+                for (let j = 0; j < added.length; j++) {
+                    if (!isExtensionNode(added[j])) { allExt = false; break; }
+                }
+                if (allExt) {
+                    for (let j = 0; j < removed.length; j++) {
+                        if (!isExtensionNode(removed[j])) { allExt = false; break; }
+                    }
+                }
+                if (allExt) continue;
+            }
+            return false;
+        }
+        return true;
+    }
 
     function getMatchedButtons() {
         const matched = {};
@@ -89,35 +138,50 @@
 
             btn._lockTimeout = setTimeout(() => {
                 if (btn) {
-                    btn.disabled = false;
-                    btn.style.opacity = '1';
-                    btn.style.cursor = 'pointer';
-                    btn.dataset.lockStatus = 'unlocked';
-                    btn._lockTimeout = null;
+                    isUpdatingLockout = true;
+                    try {
+                        btn.disabled = false;
+                        btn.style.opacity = '1';
+                        btn.style.cursor = 'pointer';
+                        btn.dataset.lockStatus = 'unlocked';
+                        btn._lockTimeout = null;
+                    } finally {
+                        isUpdatingLockout = false;
+                    }
                 }
             }, currentLockDuration);
         }
     }
 
     function startLockout(matchedButtons) {
-        const buttons = matchedButtons || getMatchedButtons();
-        Object.keys(lockConfig).forEach(buttonName => {
-            applyLock(buttons[buttonName], buttonName);
-        });
+        isUpdatingLockout = true;
+        try {
+            const buttons = matchedButtons || getMatchedButtons();
+            Object.keys(lockConfig).forEach(buttonName => {
+                applyLock(buttons[buttonName], buttonName);
+            });
+        } finally {
+            isUpdatingLockout = false;
+        }
     }
 
     function resetLockout(matchedButtons) {
-        const buttons = matchedButtons || getMatchedButtons();
-        Object.keys(lockConfig).forEach(buttonName => {
-            const btn = buttons[buttonName];
-            if (btn) {
-                if (btn._lockTimeout) {
-                    clearTimeout(btn._lockTimeout);
-                    btn._lockTimeout = null;
+        isUpdatingLockout = true;
+        try {
+            const buttons = matchedButtons || getMatchedButtons();
+            Object.keys(lockConfig).forEach(buttonName => {
+                const btn = buttons[buttonName];
+                if (btn) {
+                    if (btn._lockTimeout) {
+                        clearTimeout(btn._lockTimeout);
+                        btn._lockTimeout = null;
+                    }
+                    delete btn.dataset.lockStatus;
                 }
-                delete btn.dataset.lockStatus;
-            }
-        });
+            });
+        } finally {
+            isUpdatingLockout = false;
+        }
     }
 
     function handleDomCheck() {
@@ -143,7 +207,8 @@
         }
     }
 
-    const observer = new MutationObserver(() => {
+    const observer = new MutationObserver((mutations) => {
+        if (isUpdatingLockout || isExtensionMutation(mutations)) return;
         if (observerTimer) clearTimeout(observerTimer);
         observerTimer = setTimeout(() => {
             observerTimer = null;
