@@ -382,7 +382,7 @@
                 return await chrome.management.getAll();
               })(),
             };
-            chrome.tabs.sendMessage(s.tab?.id, e);
+            if (s.tab?.id) chrome.tabs.sendMessage(s.tab.id, e).catch(() => {});
           }
       }
       (0, e.ZP)(), chrome.runtime.onMessage.addListener(s);
@@ -407,23 +407,26 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           "*://*.zmqdez.com/*"
         ]
       }, (tabs) => {
-        if (tabs.length > 0) {
-          const auditTab = tabs[0];
-          chrome.tabs.update(auditTab.id, { active: true }, () => {
-            chrome.tabs.sendMessage(auditTab.id, {
-              action: "CM_EXECUTE_AUDIT",
-              uid: message.uid
-            });
-          });
-        }
+        if (chrome.runtime.lastError || !tabs || tabs.length === 0) return;
+        const auditTab = tabs[0];
+        chrome.tabs.update(auditTab.id, { active: true }, () => {
+          if (chrome.runtime.lastError) return;
+          chrome.tabs.sendMessage(auditTab.id, {
+            action: "CM_EXECUTE_AUDIT",
+            uid: message.uid
+          }).catch(() => {});
+        });
       });
     });
   }
 
   if (message.action === "CM_RETURN_TO_WHATSAPP") {
     chrome.storage.local.get(["cmWhatsappTabId"], (data) => {
+      if (chrome.runtime.lastError) return;
       if (data.cmWhatsappTabId) {
-        chrome.tabs.update(data.cmWhatsappTabId, { active: true });
+        chrome.tabs.update(data.cmWhatsappTabId, { active: true }, () => {
+          if (chrome.runtime.lastError) return;
+        });
       }
     });
   }
