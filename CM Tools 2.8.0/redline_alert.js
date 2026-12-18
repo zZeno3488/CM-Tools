@@ -1,12 +1,33 @@
 (function () {
     'use strict';
 
+    const MIN_SCAN_COOLDOWN_MS = 300;
+    const CM_EXT_SELECTOR = [
+        '#cm-redline-alert',
+        '#countdown-timer',
+        '#summary-box',
+        '#live-pending-widget',
+        '#large-pending-alert',
+        '#cm-digital-clock',
+        '#cm-health-reminder',
+        '#cm-measure-canvas',
+        '#cm-measure-control-panel',
+        '#cm-measure-telemetry-card',
+        '#audit-grid-canvas',
+        '.tag-label',
+        '.cm-text-highlight'
+    ].join(', ');
+
     let config = { enableRedlineAlert: true };
     let warningStartTime = null;
     let lastCaseSignature = null;
     let scanIntervalId = null;
     let observer = null;
     let observerTimer = null;
+    let lastScanTimestamp = 0;
+    let lastRenderedText = '';
+    let lastVisibleState = false;
+    let lastPulseState = false;
 
     const style = document.createElement('style');
     style.textContent = `
@@ -46,139 +67,160 @@
     `;
     document.body.appendChild(largeAlertBox);
 
+    function isExtensionNode(node) {
+        if (!node) return false;
+        const el = node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement;
+        if (!el || typeof el.closest !== 'function') return false;
+        return Boolean(el.closest(CM_EXT_SELECTOR));
+    }
+
+    function isExtensionMutation(mutations) {
+        if (!mutations || mutations.length === 0) return true;
+        for (let i = 0; i < mutations.length; i++) {
+            const m = mutations[i];
+            if (isExtensionNode(m.target)) continue;
+            if (m.type === 'childList') {
+                const added = m.addedNodes;
+                const removed = m.removedNodes;
+                if (added.length === 0 && removed.length === 0) continue;
+                let allExt = true;
+                for (let j = 0; j < added.length; j++) {
+                    if (!isExtensionNode(added[j])) { allExt = false; break; }
+                }
+                if (allExt) {
+                    for (let j = 0; j < removed.length; j++) {
+                        if (!isExtensionNode(removed[j])) { allExt = false; break; }
+                    }
+                }
+                if (allExt) continue;
+            }
+            return false;
+        }
+        return true;
+    }
+
     function shouldMonitor() {
         return Boolean(config.enableRedlineAlert && window.location.hash.includes('tags/audit/live-common'));
     }
 
-    function hideAlert() {
-        warningStartTime = null;
-        largeAlertBox.style.display = 'none';
-        largeAlertBox.classList.remove('cm-redline-pulse');
+    function setAlertVisible(visible) {
+        if (lastVisibleState !== visible) {
+            largeAlertBox.style.display = visible ? 'block' : 'none';
+            lastVisibleState = visible;
+        }
     }
 
-    function extractLabeledValue(textNode, labelRegex, parentValueRegex) {
-        const raw = textNode.nodeValue || '';
-        const directMatch = raw.match(labelRegex);
-        if (directMatch && directMatch[1]) {
-            return directMatch[1].trim();
-        }
-        const parent = textNode.parentElement;
-        if (!parent) return '';
-        const parentText = (parent.textContent || '').replace(/\s+/g, ' ').trim();
-        const parentMatch = parentText.match(parentValueRegex);
-        if (parentMatch && parentMatch[1]) {
-            return parentMatch[1].trim();
-        }
-        const nextSiblingText = parent.nextElementSibling
-            ? (parent.nextElementSibling.textContent || '').replace(/\s+/g, ' ').trim()
-            : '';
-        if (nextSiblingText) {
-            const tokenMatch = nextSiblingText.match(/^([A-Za-z0-9_-]+)/);
-            if (tokenMatch && tokenMatch[1]) {
-                return tokenMatch[1].trim();
+    function setAlertPulse(pulsing) {
+        if (lastPulseState !== pulsing) {
+            if (pulsing) {
+                largeAlertBox.classList.add('cm-redline-pulse');
+            } else {
+                largeAlertBox.classList.remove('cm-redline-pulse');
             }
+            lastPulseState = pulsing;
         }
-        return '';
+    }
+
+    function setAlertText(text) {
+        if (lastRenderedText !== text) {
+            largeAlertBox.textContent = text;
+            lastRenderedText = text;
+        }
+    }
+
+    function hideAlert() {
+        warningStartTime = null;
+        setAlertVisible(false);
+        setAlertPulse(false);
     }
 
     function getActiveCaseSignature() {
         if (!window.location.hash.includes('tags/audit/live-common') || !document.body) return null;
 
-        const firstActiveFigure = document.querySelector('.cv-bigo-figure:not(.gray)');
+        const firstActiveFigure =
+            document.querySelector('.ant-tabs-tabpane-active .cv-bigo-figure:not(.gray)') ||
+            document.querySelector('.cv-bigo-figure:not(.gray)');
         if (!firstActiveFigure) return null;
 
         const firstImg = firstActiveFigure.querySelector('img');
         const thumbSrc = firstImg ? (firstImg.getAttribute('src') || firstImg.src || '').trim() : '';
-        const thumbText = (firstActiveFigure.textContent || '').replace(/\s+/g, ' ').trim();
+
+        let thumbTime = '';
+        const timeEl = firstActiveFigure.querySelector('figcaption, .time, .timestamp, span, p');
+        if (timeEl && !timeEl.classList.contains('tag-label')) {
+            thumbTime = (timeEl.textContent || '').replace(/\s+/g, ' ').trim();
+        }
 
         let primaryUid = '';
         let fallbackUid = '';
         let sid = '';
 
-        const walker = document.createTreeWalker(
-            document.body,
-            NodeFilter.SHOW_TEXT,
-            {
-                acceptNode(node) {
-                    const parent = node.parentElement;
-                    if (!parent) return NodeFilter.FILTER_REJECT;
-                    const tag = parent.tagName;
-                    if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'NOSCRIPT') {
-                        return NodeFilter.FILTER_REJECT;
-                    }
-                    if (parent.closest && (parent.closest('#cm-redline-alert') || parent.closest('#countdown-timer') || parent.closest('#summary-box'))) {
-                        return NodeFilter.FILTER_REJECT;
-                    }
-                    return NodeFilter.FILTER_ACCEPT;
-                }
-            }
+        const scopeRoot = document.querySelector('.ant-tabs-tabpane-active') || document.body;
+        const infoNodes = scopeRoot.querySelectorAll(
+            '.ant-descriptions-item, .info-item, .user-info, .audit-info, .live-info, .detail-item, [class*="info" i] li, [class*="detail" i] li, td'
         );
+        const maxInfoCheck = Math.min(infoNodes.length, 120);
 
-        let currentNode;
-        while ((currentNode = walker.nextNode())) {
-            const text = currentNode.nodeValue;
-            if (!text) continue;
+        for (let i = 0; i < maxInfoCheck; i++) {
+            const el = infoNodes[i];
+            if (isExtensionNode(el)) continue;
+            const txt = (el.textContent || '').replace(/\s+/g, ' ').trim();
+            if (!txt || txt.length > 160) continue;
 
-            if (!primaryUid && /\bUID\b/i.test(text) && !/screenshot\s+UID/i.test(text)) {
-                const val = extractLabeledValue(
-                    currentNode,
-                    /\bUID\s*[:：]\s*([A-Za-z0-9_-]+)/i,
-                    /\bUID\s*[:：]?\s*([A-Za-z0-9_-]+)/i
-                );
-                if (val) primaryUid = val;
-            } else if (!fallbackUid && /Current\s+display\s+screenshot\s+UID/i.test(text)) {
-                const val = extractLabeledValue(
-                    currentNode,
-                    /Current\s+display\s+screenshot\s+UID\s*[:：]\s*([A-Za-z0-9_-]+)/i,
-                    /Current\s+display\s+screenshot\s+UID\s*[:：]?\s*([A-Za-z0-9_-]+)/i
-                );
-                if (val) fallbackUid = val;
+            if (!primaryUid && /\bUID\b/i.test(txt) && !/screenshot\s+UID/i.test(txt)) {
+                const m = txt.match(/\bUID\s*[:：]\s*([A-Za-z0-9_-]+)/i);
+                if (m && m[1]) primaryUid = m[1];
+            } else if (!fallbackUid && /Current\s+display\s+screenshot\s+UID/i.test(txt)) {
+                const m = txt.match(/Current\s+display\s+screenshot\s+UID\s*[:：]\s*([A-Za-z0-9_-]+)/i);
+                if (m && m[1]) fallbackUid = m[1];
             }
 
-            if (!sid && /\bSID\b/i.test(text)) {
-                const val = extractLabeledValue(
-                    currentNode,
-                    /\bSID\s*[:：]\s*([A-Za-z0-9_-]+)/i,
-                    /\bSID\s*[:：]?\s*([A-Za-z0-9_-]+)/i
-                );
-                if (val) sid = val;
+            if (!sid && /\bSID\b/i.test(txt)) {
+                const m = txt.match(/\bSID\s*[:：]\s*([A-Za-z0-9_-]+)/i);
+                if (m && m[1]) sid = m[1];
             }
 
             if (primaryUid && sid) break;
         }
 
         const uid = primaryUid || fallbackUid;
-        return `${uid}|${sid}|${thumbSrc}|${thumbText}`;
+        return `${uid}|${sid}|${thumbSrc}|${thumbTime}`;
     }
 
     function hasRedlineWarningText() {
         if (!document.body) return false;
-        const walker = document.createTreeWalker(
-            document.body,
-            NodeFilter.SHOW_TEXT,
-            {
-                acceptNode(node) {
-                    const parent = node.parentElement;
-                    if (!parent) return NodeFilter.FILTER_REJECT;
-                    const tag = parent.tagName;
-                    if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'NOSCRIPT') {
-                        return NodeFilter.FILTER_REJECT;
-                    }
-                    if (parent.closest && parent.closest('#cm-redline-alert')) {
-                        return NodeFilter.FILTER_REJECT;
-                    }
-                    return NodeFilter.FILTER_ACCEPT;
-                }
-            }
-        );
+        const needle = 'red-line risk warning';
+        const scopeRoot = document.querySelector('.ant-tabs-tabpane-active') || document.body;
 
-        let currentNode;
-        while ((currentNode = walker.nextNode())) {
-            const text = currentNode.nodeValue;
-            if (text && (text.includes('Red-line Risk Warning') || text.includes('Red-line risk warning'))) {
+        // Pass 1: Targeted alert, tag, badge, warning, and header elements
+        const targeted = scopeRoot.querySelectorAll(
+            '.ant-alert, .ant-tag, .ant-badge, .ant-message, .ant-notification, ' +
+            '[class*="warning" i], [class*="redline" i], [class*="red-line" i], ' +
+            '[class*="risk" i], [class*="banner" i], [class*="alert" i], ' +
+            '[class*="header" i] span, [class*="header" i] div'
+        );
+        const maxTargeted = Math.min(targeted.length, 200);
+        for (let i = 0; i < maxTargeted; i++) {
+            const el = targeted[i];
+            if (isExtensionNode(el)) continue;
+            const txt = el.textContent;
+            if (txt && txt.length < 300 && txt.toLowerCase().includes(needle)) {
                 return true;
             }
         }
+
+        // Pass 2: Bounded fallback over short inline text elements in the active pane
+        const fallbackNodes = scopeRoot.querySelectorAll('span, p, strong, b, label, h1, h2, h3, h4');
+        const maxFallback = Math.min(fallbackNodes.length, 250);
+        for (let i = 0; i < maxFallback; i++) {
+            const el = fallbackNodes[i];
+            if (isExtensionNode(el)) continue;
+            const txt = el.textContent;
+            if (txt && txt.length < 200 && txt.toLowerCase().includes(needle)) {
+                return true;
+            }
+        }
+
         return false;
     }
 
@@ -187,20 +229,26 @@
         const elapsedSecs = Math.floor((Date.now() - warningStartTime) / 1000);
         const mins = String(Math.floor(elapsedSecs / 60)).padStart(2, '0');
         const secs = String(elapsedSecs % 60).padStart(2, '0');
-        const timerString = ` | ⏱️ ${mins}:${secs}`;
+        const nextText = `⚠️ RED-LINE RISK WARNING ⚠️ | ⏱️ ${mins}:${secs}`;
 
-        largeAlertBox.style.display = 'block';
-        largeAlertBox.textContent = `⚠️ RED-LINE RISK WARNING ⚠️${timerString}`;
-        largeAlertBox.classList.add('cm-redline-pulse');
+        setAlertVisible(true);
+        setAlertText(nextText);
+        setAlertPulse(true);
     }
 
-    function scanAndDisplay() {
+    function scanAndDisplay(force) {
         if (!shouldMonitor()) {
             lastCaseSignature = null;
             hideAlert();
             syncMonitoring();
             return;
         }
+
+        const now = performance.now();
+        if (!force && now - lastScanTimestamp < MIN_SCAN_COOLDOWN_MS) {
+            return;
+        }
+        lastScanTimestamp = now;
 
         const currentSig = getActiveCaseSignature();
         if (currentSig === null) {
@@ -215,8 +263,6 @@
         }
 
         const hasWarning = hasRedlineWarningText();
-        largeAlertBox.classList.remove('cm-redline-pulse');
-
         if (hasWarning) {
             if (warningStartTime === null) {
                 warningStartTime = Date.now();
@@ -243,7 +289,7 @@
         }
 
         if (currentSig !== lastCaseSignature) {
-            scanAndDisplay();
+            scanAndDisplay(true);
             return;
         }
 
@@ -265,35 +311,32 @@
 
     function connectObserver() {
         if (observer || !document.body) return;
-        observer = new MutationObserver(() => {
+        observer = new MutationObserver((mutations) => {
+            if (isExtensionMutation(mutations)) return;
             if (!shouldMonitor()) {
                 lastCaseSignature = null;
                 hideAlert();
                 syncMonitoring();
                 return;
             }
-            if (!document.querySelector('.cv-bigo-figure:not(.gray)')) {
-                lastCaseSignature = null;
-                hideAlert();
-            }
-            if (observerTimer) clearTimeout(observerTimer);
+            if (observerTimer) return;
+            const elapsed = performance.now() - lastScanTimestamp;
+            const delay = Math.max(80, MIN_SCAN_COOLDOWN_MS - elapsed);
             observerTimer = setTimeout(() => {
                 observerTimer = null;
-                scanAndDisplay();
-            }, 80);
+                scanAndDisplay(false);
+            }, delay);
         });
         observer.observe(document.body, {
             childList: true,
-            subtree: true,
-            attributes: true,
-            attributeFilter: ['src', 'class']
+            subtree: true
         });
     }
 
     function syncMonitoring() {
         if (shouldMonitor()) {
             connectObserver();
-            scanAndDisplay();
+            scanAndDisplay(true);
             if (!scanIntervalId) {
                 scanIntervalId = setInterval(tickTimerDisplay, 500);
             }
