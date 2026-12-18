@@ -11,19 +11,20 @@
 
     const style = document.createElement('style');
     style.id = 'summary-box-style';
-    
+
     function updateStyle(tagText) {
+        const safeTagText = String(tagText).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
         style.textContent = `
             #countdown-timer { position: fixed; bottom: 20px; right: 20px; background-color: rgba(0, 255, 255, 0.7); color: white; font-size: 22px; font-weight: bold; padding: 4px 6px; border-radius: 10px; z-index: 99999; user-select: none; font-family: 'Arial', sans-serif; cursor: pointer; opacity: 0; transition: opacity 0.5s ease; box-shadow: 0 0 10px rgba(0, 255, 255, 0.5); display: none; }
             #countdown-timer.show { opacity: 1; display: block; }
             .shake-effect { animation: shake 0.5s ease; }
             .red-bg { background-color: rgba(255, 0, 0, 0.7) !important; box-shadow: 0 0 10px rgba(255, 0, 0, 0.5); }
             @keyframes shake { 0%, 100% { transform: rotate(0deg); } 25%, 75% { transform: rotate(-5deg); } 50% { transform: rotate(5deg); } }
-            
+
             #summary-box { position: fixed; bottom: 3px; left: 3px; background: rgba(10, 15, 20, 0.9); color: rgba(0, 255, 255, 0.9); padding: 6px 8px; font-family: 'Arial', sans-serif; font-size: 11px; border-radius: 6px; width: 130px; z-index: 99998; display: none; border: 1px solid rgba(0, 255, 255, 0.4); box-shadow: 0 0 8px rgba(0, 255, 255, 0.3); }
             #summary-box.show { display: block; }
-            #summary-box::after { content: '${tagText}'; display: block; font-size: 9px; color: rgba(73, 255, 0, .4); position: absolute; top: 2px; right: 5px; pointer-events: none; }
-            
+            #summary-box::after { content: '${safeTagText}'; display: block; font-size: 9px; color: rgba(73, 255, 0, .4); position: absolute; top: 2px; right: 5px; pointer-events: none; }
+
             .tracker-stats { text-align: left; margin-top: 4px; border-top: 1px solid #444; padding-top: 4px; }
             .stat-row { display: flex; justify-content: space-between; margin-bottom: 2px; line-height: 1.2; }
             .highlight-red { color: #ff4444; font-weight: bold; }
@@ -44,12 +45,43 @@
     let sessionDurations = [];
     let actionCounts = { ignore: 0, punish: 0, shield: 0, tiered: 0 };
     let counter = 0, intervalId = null, startTime = null;
+    let sharedAudioCtx = null;
+
+    function getAudioContext() {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return null;
+        if (!sharedAudioCtx) {
+            sharedAudioCtx = new AudioCtx();
+        }
+        if (sharedAudioCtx.state === 'suspended') {
+            sharedAudioCtx.resume().catch(() => {});
+        }
+        return sharedAudioCtx;
+    }
+
+    function play12SecBeep() {
+        try {
+            const ctx = getAudioContext();
+            if (!ctx) return;
+            const now = ctx.currentTime;
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(880, now);
+            gain.gain.setValueAtTime(0.25, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.18);
+        } catch (e) {}
+    }
 
     function playCaseArrivalSound() {
         if (!isCaseSoundEnabled) return;
         try {
-            const AudioCtx = window.AudioContext || window.webkitAudioContext;
-            const ctx = new AudioCtx();
+            const ctx = getAudioContext();
+            if (!ctx) return;
             const now = ctx.currentTime;
             const vol = Math.max(0.05, Math.min(1.0, (caseSoundVolume || 70) / 100));
 
@@ -98,24 +130,24 @@
         } catch (e) {}
     }
 
-    chrome.storage.local.get({ 
-        enableTimer: true, 
-        enableCaseSound: false, 
+    chrome.storage.local.get({
+        enableTimer: true,
+        enableCaseSound: false,
         caseSoundType: 'chime',
         caseSoundVolume: 70,
-        enableTracker: true, 
-        customTagText: 'BD-GX3488' 
-    }, (res) => { 
-        isTimerEnabled = res.enableTimer; 
+        enableTracker: true,
+        customTagText: 'BD-GX3488'
+    }, (res) => {
+        isTimerEnabled = res.enableTimer;
         isCaseSoundEnabled = res.enableCaseSound === true;
         caseSoundType = res.caseSoundType || 'chime';
         caseSoundVolume = res.caseSoundVolume !== undefined ? res.caseSoundVolume : 70;
         isTrackerEnabled = res.enableTracker;
         currentTagText = res.customTagText || 'BD-GX3488';
         updateStyle(currentTagText);
-        toggleUI(); 
+        toggleUI();
     });
-    
+
     chrome.storage.onChanged.addListener((changes) => {
         if (changes.enableTimer) { isTimerEnabled = changes.enableTimer.newValue; toggleUI(); }
         if (changes.enableCaseSound) { isCaseSoundEnabled = changes.enableCaseSound.newValue === true; }
@@ -132,7 +164,7 @@
         if (!isTimerEnabled || !window.location.hash.includes('tags/audit/live-common')) {
             timerEl.classList.remove('show');
             summaryBox.classList.remove('show');
-            if (intervalId) hideTimer(); 
+            if (intervalId) hideTimer();
         } else {
             if (document.querySelector('.cv-bigo-figure:not(.gray)')) showTimer();
         }
@@ -145,7 +177,7 @@
         const savedCounts = localStorage.getItem('shiftActionCounts');
         const timestamp = localStorage.getItem('shiftTimestamp');
         const now = Date.now();
-        
+
         if (timestamp && now - Number(timestamp) < 12 * 60 * 60 * 1000) {
             if (savedTime) sessionDurations = JSON.parse(savedTime);
             if (savedCounts) actionCounts = JSON.parse(savedCounts);
@@ -164,10 +196,10 @@
 
     document.addEventListener('click', (e) => {
         if (!isTrackerEnabled || !window.location.hash.includes('tags/audit/live-common')) return;
-        
+
         const btn = e.target.closest('button');
         if (!btn) return;
-        
+
         const text = btn.innerText.trim().toLowerCase();
         let changed = false;
 
@@ -175,7 +207,7 @@
         else if (text === 'punish') { actionCounts.punish++; changed = true; }
         else if (text === 'screen shield') { actionCounts.shield++; changed = true; }
         else if (text === 'tiered punishment') { actionCounts.tiered++; changed = true; }
-        
+
         if (changed) {
             saveData();
             updateSummary();
@@ -208,7 +240,7 @@
             if (!isTimerEnabled || !window.location.hash.includes('tags/audit/live-common')) return hideTimer();
             counter++; timerEl.textContent = counter;
             if (counter === 12) {
-                new Audio('https://www.soundjay.com/buttons/sounds/beep-07.mp3').play().catch(()=>{});
+                play12SecBeep();
                 timerEl.classList.add('shake-effect', 'red-bg');
             }
             if (counter >= 200) { clearInterval(intervalId); intervalId = null; }
@@ -268,15 +300,16 @@
         summaryBox.innerHTML = html;
     }
 
-    const observer = new MutationObserver(() => {
+    let observerTimer = null;
+    function checkCaseState() {
         if (!window.location.hash.includes('tags/audit/live-common')) {
             isCaseActive = false;
             hideTimer();
             return;
         }
-        
+
         const hasCase = Boolean(document.querySelector('.cv-bigo-figure:not(.gray)'));
-        
+
         if (hasCase) {
             if (!isCaseActive) {
                 isCaseActive = true;
@@ -287,15 +320,23 @@
             isCaseActive = false;
             hideTimer();
         }
+    }
+
+    const observer = new MutationObserver(() => {
+        if (observerTimer) clearTimeout(observerTimer);
+        observerTimer = setTimeout(() => {
+            observerTimer = null;
+            checkCaseState();
+        }, 120);
     });
     observer.observe(document.body, { childList: true, subtree: true });
 
-    timerEl.addEventListener('click', () => { if(isTimerEnabled) summaryBox.classList.toggle('show'); });
+    timerEl.addEventListener('click', () => { if (isTimerEnabled) summaryBox.classList.toggle('show'); });
 
     function initTimer() {
         loadData();
         updateSummary();
-        toggleUI(); 
+        toggleUI();
     }
 
     if (document.readyState === 'complete') {
