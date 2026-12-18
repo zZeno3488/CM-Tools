@@ -4,6 +4,24 @@
   const HIGHLIGHT_CLASS = 'cm-text-highlight';
   const HIGHLIGHT_ATTR = 'data-cm-hl-id';
   const DEBOUNCE_MS = 250;
+  const MAX_MARKS_PER_PASS = 400;
+  const MAX_PASS_MS = 35;
+
+  const CM_EXT_SELECTOR = [
+    '#cm-redline-alert',
+    '#countdown-timer',
+    '#summary-box',
+    '#live-pending-widget',
+    '#large-pending-alert',
+    '#cm-digital-clock',
+    '#cm-health-reminder',
+    '#cm-measure-canvas',
+    '#cm-measure-control-panel',
+    '#cm-measure-telemetry-card',
+    '#audit-grid-canvas',
+    '.tag-label',
+    '.cm-text-highlight'
+  ].join(', ');
 
   const SKIP_TAGS = new Set([
     'SCRIPT',
@@ -21,7 +39,8 @@
     'cm-redline-alert',
     'summary-box',
     'countdown-timer',
-    'cm-health-reminder'
+    'cm-health-reminder',
+    'audit-grid-canvas'
   ]);
 
   const BLOCK_TAGS = new Set([
@@ -38,6 +57,38 @@
   let observer = null;
   let debounceTimer = null;
 
+  function isExtensionNode(node) {
+    if (!node) return false;
+    const el = node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement;
+    if (!el || typeof el.closest !== 'function') return false;
+    return Boolean(el.closest(CM_EXT_SELECTOR));
+  }
+
+  function isExtensionMutation(mutations) {
+    if (!mutations || mutations.length === 0) return true;
+    for (let i = 0; i < mutations.length; i++) {
+      const m = mutations[i];
+      if (isExtensionNode(m.target)) continue;
+      if (m.type === 'childList') {
+        const added = m.addedNodes;
+        const removed = m.removedNodes;
+        if (added.length === 0 && removed.length === 0) continue;
+        let allExt = true;
+        for (let j = 0; j < added.length; j++) {
+          if (!isExtensionNode(added[j])) { allExt = false; break; }
+        }
+        if (allExt) {
+          for (let j = 0; j < removed.length; j++) {
+            if (!isExtensionNode(removed[j])) { allExt = false; break; }
+          }
+        }
+        if (allExt) continue;
+      }
+      return false;
+    }
+    return true;
+  }
+
   function isSkippedElement(el) {
     if (!el || el.nodeType !== Node.ELEMENT_NODE) {
       return false;
@@ -52,7 +103,7 @@
     if (ce !== null && ce !== 'false') {
       return true;
     }
-    if (el.classList && el.classList.contains(HIGHLIGHT_CLASS)) {
+    if (el.classList && (el.classList.contains(HIGHLIGHT_CLASS) || el.classList.contains('tag-label'))) {
       return true;
     }
     const id = el.id || '';
@@ -133,26 +184,6 @@
         b: Math.min(255, parseInt(rgbMatch[3], 10))
       };
     }
-    try {
-      const probe = document.createElement('span');
-      probe.style.color = str;
-      if (probe.style.color) {
-        probe.style.display = 'none';
-        (document.body || document.documentElement).appendChild(probe);
-        const computed = window.getComputedStyle(probe).color;
-        probe.remove();
-        const m = /^rgba?\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})/i.exec(computed);
-        if (m) {
-          return {
-            r: parseInt(m[1], 10),
-            g: parseInt(m[2], 10),
-            b: parseInt(m[3], 10)
-          };
-        }
-      }
-    } catch (e) {
-      // fallback below
-    }
     return { r: 255, g: 255, b: 0 };
   }
 
@@ -207,7 +238,14 @@
     if (rule.useRegex) {
       try {
         const pat = ignoreDiacritics ? stripDiacritics(rawPattern) : rawPattern;
-        return new RegExp(pat, flags);
+        if (!pat.trim()) return null;
+        const compiled = new RegExp(pat, flags);
+        compiled.lastIndex = 0;
+        if (compiled.test('')) {
+          return null;
+        }
+        compiled.lastIndex = 0;
+        return compiled;
       } catch (e) {
         return null;
       }
@@ -231,31 +269,45 @@
 
     const escaped = terms.map(escapeRegex);
     try {
-      return new RegExp(escaped.join('|'), flags);
+      const compiled = new RegExp(escaped.join('|'), flags);
+      compiled.lastIndex = 0;
+      if (compiled.test('')) {
+        return null;
+      }
+      compiled.lastIndex = 0;
+      return compiled;
     } catch (e) {
       return null;
     }
   }
 
-  function findMatchesInText(originalText, regex, ignoreDiacritics) {
-    if (!originalText || !regex) {
+  function isBudgetExceeded(budget) {
+    return budget.marks >= MAX_MARKS_PER_PASS || (performance.now() - budget.startTime) > MAX_PASS_MS;
+  }
+
+  function findMatchesInText(originalText, regex, ignoreDiacritics, budget) {
+    if (!originalText || !regex || isBudgetExceeded(budget)) {
       return [];
     }
 
     const matches = [];
+    const remainingCap = Math.max(0, MAX_MARKS_PER_PASS - budget.marks);
+    if (remainingCap === 0) return [];
+
     regex.lastIndex = 0;
 
     if (!ignoreDiacritics) {
       let m;
       while ((m = regex.exec(originalText)) !== null) {
         if (m[0].length === 0) {
-          regex.lastIndex += 1;
-          if (regex.lastIndex > originalText.length) {
-            break;
-          }
+          regex.lastIndex = Math.max(regex.lastIndex + 1, m.index + 1);
+          if (regex.lastIndex > originalText.length) break;
           continue;
         }
         matches.push({ start: m.index, end: m.index + m[0].length });
+        if (matches.length >= remainingCap || (performance.now() - budget.startTime) > MAX_PASS_MS) {
+          break;
+        }
       }
       return matches;
     }
@@ -268,10 +320,8 @@
     let m;
     while ((m = regex.exec(normalized)) !== null) {
       if (m[0].length === 0) {
-        regex.lastIndex += 1;
-        if (regex.lastIndex > normalized.length) {
-          break;
-        }
+        regex.lastIndex = Math.max(regex.lastIndex + 1, m.index + 1);
+        if (regex.lastIndex > normalized.length) break;
         continue;
       }
       const normStart = m.index;
@@ -285,6 +335,9 @@
 
       if (origStart !== undefined && origEnd !== undefined && origEnd > origStart) {
         matches.push({ start: origStart, end: origEnd });
+        if (matches.length >= remainingCap || (performance.now() - budget.startTime) > MAX_PASS_MS) {
+          break;
+        }
       }
     }
 
@@ -307,7 +360,7 @@
     }
     if (rule.underline) {
       mark.style.textDecoration = 'underline';
-    } 
+    }
     if (rule.fontSize !== undefined && rule.fontSize !== null && rule.fontSize !== '') {
       const size = Number(rule.fontSize);
       if (Number.isFinite(size) && size >= 8 && size <= 48) {
@@ -317,11 +370,12 @@
     return mark;
   }
 
-  function wrapSingleTextNodeMatches(textNode, matches, rule, ruleId) {
+  function wrapSingleTextNodeMatches(textNode, matches, rule, ruleId, budget) {
     if (!matches.length || !textNode.parentNode) {
       return;
     }
     for (let i = matches.length - 1; i >= 0; i--) {
+      if (isBudgetExceeded(budget)) break;
       const { start, end } = matches[i];
       if (start < 0 || end > textNode.nodeValue.length || start >= end) {
         continue;
@@ -332,6 +386,7 @@
       const mark = createMarkElement(rule, ruleId);
       try {
         range.surroundContents(mark);
+        budget.marks += 1;
       } catch (e) {
         // Ignore invalid range errors
       }
@@ -349,7 +404,7 @@
     return document.body || document.documentElement;
   }
 
-  function collectTextNodes(root) {
+  function collectTextNodes(root, budget) {
     const nodes = [];
     const walker = document.createTreeWalker(
       root,
@@ -370,14 +425,18 @@
     let current;
     while ((current = walker.nextNode()) !== null) {
       nodes.push(current);
+      if ((nodes.length & 63) === 0 && (performance.now() - budget.startTime) > MAX_PASS_MS) {
+        break;
+      }
     }
     return nodes;
   }
 
-  function collectRunsForAcrossElements(root) {
+  function collectRunsForAcrossElements(root, budget) {
     const runs = [];
     let currentRun = [];
     let currentBlock = null;
+    let visited = 0;
 
     const walker = document.createTreeWalker(
       root,
@@ -406,6 +465,10 @@
 
     let current;
     while ((current = walker.nextNode()) !== null) {
+      visited += 1;
+      if ((visited & 63) === 0 && (performance.now() - budget.startTime) > MAX_PASS_MS) {
+        break;
+      }
       if (current.nodeType === Node.ELEMENT_NODE && current.tagName === 'BR') {
         if (currentRun.length > 0) {
           runs.push(currentRun);
@@ -432,11 +495,12 @@
     return runs;
   }
 
-  function applyRuleAcrossElements(root, rule, ruleId, regex) {
-    const runs = collectRunsForAcrossElements(root);
+  function applyRuleAcrossElements(root, rule, ruleId, regex, budget) {
+    const runs = collectRunsForAcrossElements(root, budget);
     const ignoreDiacritics = Boolean(rule.ignoreDiacritics);
 
     for (let r = 0; r < runs.length; r++) {
+      if (isBudgetExceeded(budget)) break;
       const run = runs[r];
       let combined = '';
       const segments = [];
@@ -453,14 +517,16 @@
         continue;
       }
 
-      const matches = findMatchesInText(combined, regex, ignoreDiacritics);
+      const matches = findMatchesInText(combined, regex, ignoreDiacritics, budget);
       if (matches.length === 0) {
         continue;
       }
 
       for (let mIdx = matches.length - 1; mIdx >= 0; mIdx--) {
+        if (isBudgetExceeded(budget)) break;
         const match = matches[mIdx];
         for (let sIdx = segments.length - 1; sIdx >= 0; sIdx--) {
+          if (isBudgetExceeded(budget)) break;
           const seg = segments[sIdx];
           if (seg.end <= match.start || seg.start >= match.end) {
             continue;
@@ -476,6 +542,7 @@
           const mark = createMarkElement(rule, ruleId);
           try {
             range.surroundContents(mark);
+            budget.marks += 1;
           } catch (e) {
             // Ignore invalid range errors
           }
@@ -484,15 +551,16 @@
     }
   }
 
-  function applyRuleSingleNode(root, rule, ruleId, regex) {
-    const textNodes = collectTextNodes(root);
+  function applyRuleSingleNode(root, rule, ruleId, regex, budget) {
+    const textNodes = collectTextNodes(root, budget);
     const ignoreDiacritics = Boolean(rule.ignoreDiacritics);
 
     for (let i = 0; i < textNodes.length; i++) {
+      if (isBudgetExceeded(budget)) break;
       const node = textNodes[i];
-      const matches = findMatchesInText(node.nodeValue, regex, ignoreDiacritics);
+      const matches = findMatchesInText(node.nodeValue, regex, ignoreDiacritics, budget);
       if (matches.length > 0) {
-        wrapSingleTextNodeMatches(node, matches, rule, ruleId);
+        wrapSingleTextNodeMatches(node, matches, rule, ruleId, budget);
       }
     }
   }
@@ -522,13 +590,27 @@
     });
   }
 
+  function observeBody() {
+    if (!observer || !document.body) return;
+    observer.observe(document.body, {
+      childList: true,
+      subtree: true,
+      characterData: true
+    });
+  }
+
   function applyHighlights() {
     const root = document.body;
     if (!root) {
       return;
     }
 
+    if (observer) {
+      observer.disconnect();
+    }
     isApplying = true;
+    const budget = { startTime: performance.now(), marks: 0 };
+
     try {
       clearHighlights();
 
@@ -537,6 +619,7 @@
       }
 
       for (let i = 0; i < currentRules.length; i++) {
+        if (isBudgetExceeded(budget)) break;
         const rule = currentRules[i];
         const regex = compileRuleRegex(rule);
         if (!regex) {
@@ -544,68 +627,38 @@
         }
         const ruleId = rule.id !== undefined ? rule.id : i;
         if (rule.acrossElements) {
-          applyRuleAcrossElements(root, rule, ruleId, regex);
+          applyRuleAcrossElements(root, rule, ruleId, regex, budget);
         } else {
-          applyRuleSingleNode(root, rule, ruleId, regex);
+          applyRuleSingleNode(root, rule, ruleId, regex, budget);
         }
       }
     } finally {
       isApplying = false;
-    }
-  }
-
-  function isSelfHighlightNode(node) {
-    if (!node) {
-      return false;
-    }
-    if (node.nodeType === Node.ELEMENT_NODE) {
-      if (node.classList && node.classList.contains(HIGHLIGHT_CLASS)) {
-        return true;
-      }
-      if (isSkippedElement(node)) {
-        return true;
+      if (isEnabled && currentRules.length > 0 && observer) {
+        observeBody();
       }
     }
-    return hasSkippedAncestor(node);
-  }
-
-  function isSelfOrSkippedMutation(mutation) {
-    if (isSelfHighlightNode(mutation.target)) {
-      return true;
-    }
-    const checkList = (list) => {
-      for (let i = 0; i < list.length; i++) {
-        if (!isSelfHighlightNode(list[i])) {
-          return false;
-        }
-      }
-      return true;
-    };
-    return checkList(mutation.addedNodes) && checkList(mutation.removedNodes);
   }
 
   function startObserver() {
-    if (observer || !document.body) {
+    if (observer || !document.body || !isEnabled || currentRules.length === 0) {
       return;
     }
     observer = new MutationObserver((mutations) => {
       if (isApplying || !isEnabled || currentRules.length === 0) {
         return;
       }
-      if (mutations.every(isSelfOrSkippedMutation)) {
+      if (isExtensionMutation(mutations)) {
         return;
       }
       clearTimeout(debounceTimer);
       debounceTimer = setTimeout(() => {
+        debounceTimer = null;
         applyHighlights();
       }, DEBOUNCE_MS);
     });
 
-    observer.observe(document.body, {
-      childList: true,
-      subtree: true,
-      characterData: true
-    });
+    observeBody();
   }
 
   function stopObserver() {
@@ -622,6 +675,21 @@
     const activatedFlag = data.isActivated !== false;
     const rawRules = Array.isArray(data.textHighlighterRules) ? data.textHighlighterRules : [];
 
+    if (!enabledFlag || !activatedFlag) {
+      isEnabled = false;
+      currentRules = [];
+      stopObserver();
+      if (!isInitialLoad) {
+        isApplying = true;
+        try {
+          clearHighlights();
+        } finally {
+          isApplying = false;
+        }
+      }
+      return;
+    }
+
     const matchingRules = rawRules.filter((rule) => {
       if (!rule || rule.enabled === false) {
         return false;
@@ -633,7 +701,7 @@
       return matchesLocation(rule, window.location);
     });
 
-    isEnabled = enabledFlag && activatedFlag && matchingRules.length > 0;
+    isEnabled = matchingRules.length > 0;
     currentRules = isEnabled ? matchingRules : [];
 
     if (!isEnabled) {
