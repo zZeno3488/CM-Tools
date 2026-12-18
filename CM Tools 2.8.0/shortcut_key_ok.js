@@ -21,23 +21,87 @@
 
     chrome.storage.onChanged.addListener((changes) => {
         if (changes.enableShortcuts !== undefined) {
-            isShortcutsEnabled = changes.enableShortcuts.newValue;
+            isShortcutsEnabled = changes.enableShortcuts.newValue === true;
         }
         Object.keys(keyMap).forEach(k => {
             if (changes[k] !== undefined) keyMap[k] = changes[k].newValue;
         });
     });
 
+    function matchesBoundKey(e, boundKey) {
+        if (typeof boundKey !== 'string' || boundKey.length === 0) return false;
+        const normalizedBound = boundKey.toLowerCase();
+        const pressedKey = typeof e.key === 'string' ? e.key.toLowerCase() : '';
+
+        if (pressedKey === normalizedBound) return true;
+
+        if (/^[a-z]$/.test(normalizedBound)) {
+            return e.code === `Key${normalizedBound.toUpperCase()}`;
+        }
+
+        if (boundKey === ' ') {
+            return e.code === 'Space';
+        }
+
+        return false;
+    }
+
+    function isElementVisible(el) {
+        if (!el || el.offsetParent === null) return false;
+        const rect = el.getBoundingClientRect();
+        return rect.width > 0 && rect.height > 0;
+    }
+
+    function queryVisible(selector) {
+        return Array.from(document.querySelectorAll(selector)).filter(isElementVisible);
+    }
+
+    function isExcludedNonGridImage(img) {
+        if (!img) return true;
+        if (img.closest('.ant-avatar, [class*="avatar" i], [class*="cover" i], [class*="preview" i], [class*="enlarge" i]')) {
+            return true;
+        }
+        return false;
+    }
+
+    function findScrollableAncestor(el) {
+        let parent = el ? el.parentElement : null;
+        while (parent && parent !== document.body && parent !== document.documentElement) {
+            const style = window.getComputedStyle(parent);
+            const overflowY = style ? style.overflowY : '';
+            if (
+                (overflowY === 'auto' || overflowY === 'scroll' || overflowY === 'overlay') &&
+                parent.scrollHeight > parent.clientHeight
+            ) {
+                return parent;
+            }
+            parent = parent.parentElement;
+        }
+        return null;
+    }
+
+    function highlightElement(el, color = '#2CBFFF', duration = 350) {
+        if (!el) return;
+        if (el._cmHighlightTimer) {
+            clearTimeout(el._cmHighlightTimer);
+        } else {
+            el._cmOrigOutline = el.style.outline;
+            el._cmOrigShadow = el.style.boxShadow;
+        }
+        el.style.outline = `2px solid ${color}`;
+        el.style.boxShadow = `0 0 12px ${color}`;
+        el._cmHighlightTimer = setTimeout(() => {
+            el.style.outline = el._cmOrigOutline || '';
+            el.style.boxShadow = el._cmOrigShadow || '';
+            delete el._cmHighlightTimer;
+            delete el._cmOrigOutline;
+            delete el._cmOrigShadow;
+        }, duration);
+    }
+
     function highlightAndClick(btn, color = '#2CBFFF') {
         if (!btn || btn.disabled) return;
-        const origOutline = btn.style.outline;
-        const origShadow = btn.style.boxShadow;
-        btn.style.outline = `2px solid ${color}`;
-        btn.style.boxShadow = `0 0 12px ${color}`;
-        setTimeout(() => {
-            btn.style.outline = origOutline;
-            btn.style.boxShadow = origShadow;
-        }, 250);
+        highlightElement(btn, color, 250);
         btn.click();
     }
 
@@ -75,42 +139,77 @@
             const listEl = document.querySelector('.ant-tabs-tabpane-active .screenshot-list, .ant-tabs-tabpane-active .live-screenshot-list-wrapper');
             if (listEl) listEl.scrollTo({ top: 0, behavior: 'smooth' });
         }
-    } 
-    function triggerScrollGrayEnd() {
-        let grayFrames = document.querySelectorAll('.ant-tabs-tabpane-active .cv-bigo-figure.gray');
-        if (!grayFrames || grayFrames.length === 0) {
-         grayFrames = document.querySelectorAll('.cv-bigo-figure.gray');
-        }
-        if (!grayFrames || grayFrames.length === 0) return;
-        const lastGray = grayFrames[grayFrames.length - 1];
-        let scrollContainer = document.querySelector('.ant-tabs-tabpane-active .live-screenshot-list-wrapper, .ant-tabs-tabpane-active .screenshot-list');
-        if (!scrollContainer || scrollContainer.scrollHeight <= scrollContainer.clientHeight) {
-         scrollContainer = null;
-         let parent = lastGray.parentElement;
-         while (parent && parent !== document.body && parent !== document.documentElement) {
-         const style = window.getComputedStyle(parent);
-         const overflowY = style ? style.overflowY : '';
-         if ((overflowY === 'auto' || overflowY === 'scroll' || overflowY === 'overlay') && parent.scrollHeight > parent.clientHeight) {
-        
-             scrollContainer = parent; 
-             break;
-         }
-             parent = parent.parentElement;
-         }
-        }
-        if (scrollContainer && typeof scrollContainer.scrollTo === 'function') {
-            const containerRect = scrollContainer.getBoundingClientRect();
-            const targetRect = lastGray.getBoundingClientRect();
-            const targetScrollTop = scrollContainer.scrollTop + (targetRect.bottom - containerRect.bottom);
-            scrollContainer.scrollTo({ top: Math.max(0, targetScrollTop), behavior: 'smooth' });
-            } else if (typeof lastGray.scrollIntoView === 'function') {
-            lastGray.scrollIntoView({ behavior: 'smooth', block: 'end' });
-        }
-        const origOutline = lastGray.style.outline;
-        const origShadow = lastGray.style.boxShadow;
-        lastGray.style.outline = '2px solid #2CBFFF'; lastGray.style.boxShadow = '0 0 12px #2CBFFF'; setTimeout(() => { lastGray.style.outline = origOutline; lastGray.style.boxShadow = origShadow; }, 300);
     }
-             
+
+    function findScrollGrayEndTarget() {
+        // Priority 1: Last visible gray frame
+        const graySelectors = [
+            '.ant-tabs-tabpane-active .cv-bigo-figure.gray',
+            '.cv-bigo-figure.gray',
+            '.ant-tabs-tabpane-active .screenshot-list .gray, .ant-tabs-tabpane-active .live-screenshot-list-wrapper .gray',
+            '.screenshot-list .gray, .live-screenshot-list-wrapper .gray'
+        ];
+
+        for (let i = 0; i < graySelectors.length; i++) {
+            const matches = queryVisible(graySelectors[i]);
+            if (matches.length > 0) {
+                return { target: matches[matches.length - 1], isFallbackImage: false };
+            }
+        }
+
+        // Priority 2: Fallback to last visible screenshot tile/image
+        const tileSelectors = [
+            '.ant-tabs-tabpane-active .cv-bigo-figure',
+            '.cv-bigo-figure'
+        ];
+
+        for (let i = 0; i < tileSelectors.length; i++) {
+            const matches = queryVisible(tileSelectors[i]);
+            if (matches.length > 0) {
+                return { target: matches[matches.length - 1], isFallbackImage: true };
+            }
+        }
+
+        const imgSelectors = [
+            '.ant-tabs-tabpane-active .live-screenshot-list-wrapper img, .ant-tabs-tabpane-active .screenshot-list img',
+            '.live-screenshot-list-wrapper img, .screenshot-list img'
+        ];
+
+        for (let i = 0; i < imgSelectors.length; i++) {
+            const matches = queryVisible(imgSelectors[i]).filter(img => !isExcludedNonGridImage(img));
+            if (matches.length > 0) {
+                return { target: matches[matches.length - 1], isFallbackImage: true };
+            }
+        }
+
+        return null;
+    }
+
+    function triggerScrollGrayEnd() {
+        const result = findScrollGrayEndTarget();
+        if (!result || !result.target) return;
+
+        const { target, isFallbackImage } = result;
+        const scrollContainer = findScrollableAncestor(target);
+
+        if (scrollContainer && typeof scrollContainer.scrollTo === 'function') {
+            if (isFallbackImage) {
+                scrollContainer.scrollTo({ top: scrollContainer.scrollHeight, behavior: 'smooth' });
+            } else {
+                const containerRect = scrollContainer.getBoundingClientRect();
+                const targetRect = target.getBoundingClientRect();
+                const targetTop = Math.max(
+                    0,
+                    scrollContainer.scrollTop + (targetRect.bottom - containerRect.bottom) + 16
+                );
+                scrollContainer.scrollTo({ top: targetTop, behavior: 'smooth' });
+            }
+        } else if (typeof target.scrollIntoView === 'function') {
+            target.scrollIntoView({ behavior: 'smooth', block: 'end' });
+        }
+
+        highlightElement(target, '#2CBFFF', 350);
+    }
 
     document.addEventListener('keydown', (e) => {
         if (!isShortcutsEnabled) return;
@@ -123,28 +222,29 @@
 
         if (e.ctrlKey || e.altKey || e.metaKey) return;
 
-        const pressed = e.key.toLowerCase();
-
-        if (pressed === keyMap.keyScrollTop.toLowerCase()) {
+        if (matchesBoundKey(e, keyMap.keyScrollTop)) {
             e.preventDefault();
-            triggerScrollToTop(); } else if (pressed === keyMap.keyScrollGrayEnd.toLowerCase()) { e.preventDefault(); triggerScrollGrayEnd();
-        } else if (pressed === keyMap.keyIgnore.toLowerCase()) {
+            triggerScrollToTop();
+        } else if (matchesBoundKey(e, keyMap.keyScrollGrayEnd)) {
+            e.preventDefault();
+            triggerScrollGrayEnd();
+        } else if (matchesBoundKey(e, keyMap.keyIgnore)) {
             e.preventDefault();
             const btn = findButtonByText(['ignore']);
             highlightAndClick(btn, '#00ff66');
-        } else if (pressed === keyMap.keyPunish.toLowerCase()) {
+        } else if (matchesBoundKey(e, keyMap.keyPunish)) {
             e.preventDefault();
             const btn = findButtonByText(['punish']);
             highlightAndClick(btn, '#ff4444');
-        } else if (pressed === keyMap.keyShield.toLowerCase()) {
+        } else if (matchesBoundKey(e, keyMap.keyShield)) {
             e.preventDefault();
             const btn = findButtonByText(['screen shield']);
             highlightAndClick(btn, '#ffff00');
-        } else if (pressed === keyMap.keyTiered.toLowerCase()) {
+        } else if (matchesBoundKey(e, keyMap.keyTiered)) {
             e.preventDefault();
             const btn = findButtonByText(['tiered punishment']);
             highlightAndClick(btn, '#2CBFFF');
-        } else if (pressed === keyMap.keyOk.toLowerCase()) {
+        } else if (matchesBoundKey(e, keyMap.keyOk)) {
             e.preventDefault();
             const btn = findButtonByText(['ok', 'confirm', 'submit', 'yes', '确定']);
             highlightAndClick(btn, '#2CBFFF');
