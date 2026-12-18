@@ -7,6 +7,8 @@
     let currentMouse = null; 
     let canvas, ctx, statusBox, toggleBtn;
     let isDrawing = false; 
+    let onDocMouseMove = null;
+    let onDocMouseUp = null;
 
     // Helper function to check if we are on the live case webpage
     function isCorrectPage() {
@@ -46,22 +48,26 @@
             toggleBtn.style.transform = 'scale(0.95)';
         });
 
-        document.addEventListener('mousemove', (e) => {
-            if (!isDragging) return;
+        onDocMouseMove = (e) => {
+            if (!isDragging || !toggleBtn) return;
             hasMoved = true;
             toggleBtn.style.left = (e.clientX - dragX) + 'px';
             toggleBtn.style.top = (e.clientY - dragY) + 'px';
             toggleBtn.style.bottom = 'auto'; 
             toggleBtn.style.right = 'auto';
-        });
+        };
+        document.addEventListener('mousemove', onDocMouseMove);
 
-        document.addEventListener('mouseup', () => {
+        onDocMouseUp = () => {
             if (isDragging) {
                 isDragging = false;
-                toggleBtn.style.cursor = 'grab';
-                toggleBtn.style.transform = 'scale(1)';
+                if (toggleBtn) {
+                    toggleBtn.style.cursor = 'grab';
+                    toggleBtn.style.transform = 'scale(1)';
+                }
             }
-        });
+        };
+        document.addEventListener('mouseup', onDocMouseUp);
         
         toggleBtn.addEventListener('click', (e) => {
             if (hasMoved) { e.preventDefault(); e.stopPropagation(); return; }
@@ -99,6 +105,15 @@
     }
 
     function destroyGrid() {
+        if (onDocMouseMove) {
+            document.removeEventListener('mousemove', onDocMouseMove);
+            onDocMouseMove = null;
+        }
+        if (onDocMouseUp) {
+            document.removeEventListener('mouseup', onDocMouseUp);
+            onDocMouseUp = null;
+        }
+        window.removeEventListener('resize', resizeCanvas);
         if (canvas) { canvas.remove(); canvas = null; }
         if (statusBox) { statusBox.remove(); statusBox = null; }
         if (toggleBtn) { toggleBtn.remove(); toggleBtn = null; }
