@@ -1,6 +1,25 @@
 (function () {
     'use strict';
 
+    const MAX_SESSION_ENTRIES = 2000;
+    const MIN_SESSION_MS = 200;
+    const OBSERVER_DEBOUNCE_MS = 150;
+    const CM_EXT_SELECTOR = [
+        '#cm-redline-alert',
+        '#countdown-timer',
+        '#summary-box',
+        '#live-pending-widget',
+        '#large-pending-alert',
+        '#cm-digital-clock',
+        '#cm-health-reminder',
+        '#cm-measure-canvas',
+        '#cm-measure-control-panel',
+        '#cm-measure-telemetry-card',
+        '#audit-grid-canvas',
+        '.tag-label',
+        '.cm-text-highlight'
+    ].join(', ');
+
     let isTimerEnabled = true;
     let isCaseSoundEnabled = false;
     let caseSoundType = 'chime';
@@ -45,108 +64,109 @@
 
     let sessionDurations = [];
     let actionCounts = { ignore: 0, punish: 0, shield: 0, tiered: 0 };
-    let counter = 0, intervalId = null, startTime = null;
+    let counter = 0;
+    let lastRenderedCounter = '0';
+    let intervalId = null;
+    let startTime = null;
     let sharedAudioCtx = null;
     let observerTimer = null;
     let fallbackCheckId = null;
+
+    function isExtensionNode(node) {
+        if (!node) return false;
+        const el = node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement;
+        if (!el || typeof el.closest !== 'function') return false;
+        return Boolean(el.closest(CM_EXT_SELECTOR));
+    }
+
+    function isExtensionMutation(mutations) {
+        if (!mutations || mutations.length === 0) return true;
+        for (let i = 0; i < mutations.length; i++) {
+            const m = mutations[i];
+            if (isExtensionNode(m.target)) continue;
+            if (m.type === 'childList') {
+                const added = m.addedNodes;
+                const removed = m.removedNodes;
+                if (added.length === 0 && removed.length === 0) continue;
+                let allExt = true;
+                for (let j = 0; j < added.length; j++) {
+                    if (!isExtensionNode(added[j])) { allExt = false; break; }
+                }
+                if (allExt) {
+                    for (let j = 0; j < removed.length; j++) {
+                        if (!isExtensionNode(removed[j])) { allExt = false; break; }
+                    }
+                }
+                if (allExt) continue;
+            }
+            return false;
+        }
+        return true;
+    }
 
     function isOnLiveCommon() {
         return window.location.hash.includes('tags/audit/live-common');
     }
 
-    function extractLabeledValue(textNode, labelRegex, parentValueRegex) {
-        const raw = textNode.nodeValue || '';
-        const directMatch = raw.match(labelRegex);
-        if (directMatch && directMatch[1]) {
-            return directMatch[1].trim();
+    function setTimerText(value) {
+        const str = String(value);
+        if (lastRenderedCounter !== str) {
+            timerEl.textContent = str;
+            lastRenderedCounter = str;
         }
-        const parent = textNode.parentElement;
-        if (!parent) return '';
-        const parentText = (parent.textContent || '').replace(/\s+/g, ' ').trim();
-        const parentMatch = parentText.match(parentValueRegex);
-        if (parentMatch && parentMatch[1]) {
-            return parentMatch[1].trim();
-        }
-        const nextSiblingText = parent.nextElementSibling
-            ? (parent.nextElementSibling.textContent || '').replace(/\s+/g, ' ').trim()
-            : '';
-        if (nextSiblingText) {
-            const tokenMatch = nextSiblingText.match(/^([A-Za-z0-9_-]+)/);
-            if (tokenMatch && tokenMatch[1]) {
-                return tokenMatch[1].trim();
-            }
-        }
-        return '';
     }
 
     function getActiveCaseSignature() {
         if (!isOnLiveCommon() || !document.body) return null;
 
-        const firstActiveFigure = document.querySelector('.cv-bigo-figure:not(.gray)');
+        const firstActiveFigure =
+            document.querySelector('.ant-tabs-tabpane-active .cv-bigo-figure:not(.gray)') ||
+            document.querySelector('.cv-bigo-figure:not(.gray)');
         if (!firstActiveFigure) return null;
 
         const firstImg = firstActiveFigure.querySelector('img');
         const thumbSrc = firstImg ? (firstImg.getAttribute('src') || firstImg.src || '').trim() : '';
-        const thumbText = (firstActiveFigure.textContent || '').replace(/\s+/g, ' ').trim();
+
+        let thumbTime = '';
+        const timeEl = firstActiveFigure.querySelector('figcaption, .time, .timestamp, span, p');
+        if (timeEl && !timeEl.classList.contains('tag-label')) {
+            thumbTime = (timeEl.textContent || '').replace(/\s+/g, ' ').trim();
+        }
 
         let primaryUid = '';
         let fallbackUid = '';
         let sid = '';
 
-        const walker = document.createTreeWalker(
-            document.body,
-            NodeFilter.SHOW_TEXT,
-            {
-                acceptNode(node) {
-                    const parent = node.parentElement;
-                    if (!parent) return NodeFilter.FILTER_REJECT;
-                    const tag = parent.tagName;
-                    if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'NOSCRIPT') {
-                        return NodeFilter.FILTER_REJECT;
-                    }
-                    if (parent.closest && (parent.closest('#countdown-timer') || parent.closest('#summary-box') || parent.closest('#cm-redline-alert'))) {
-                        return NodeFilter.FILTER_REJECT;
-                    }
-                    return NodeFilter.FILTER_ACCEPT;
-                }
-            }
+        const scopeRoot = document.querySelector('.ant-tabs-tabpane-active') || document.body;
+        const infoNodes = scopeRoot.querySelectorAll(
+            '.ant-descriptions-item, .info-item, .user-info, .audit-info, .live-info, .detail-item, [class*="info" i] li, [class*="detail" i] li, td'
         );
+        const maxInfoCheck = Math.min(infoNodes.length, 120);
 
-        let currentNode;
-        while ((currentNode = walker.nextNode())) {
-            const text = currentNode.nodeValue;
-            if (!text) continue;
+        for (let i = 0; i < maxInfoCheck; i++) {
+            const el = infoNodes[i];
+            if (isExtensionNode(el)) continue;
+            const txt = (el.textContent || '').replace(/\s+/g, ' ').trim();
+            if (!txt || txt.length > 160) continue;
 
-            if (!primaryUid && /\bUID\b/i.test(text) && !/screenshot\s+UID/i.test(text)) {
-                const val = extractLabeledValue(
-                    currentNode,
-                    /\bUID\s*[:：]\s*([A-Za-z0-9_-]+)/i,
-                    /\bUID\s*[:：]?\s*([A-Za-z0-9_-]+)/i
-                );
-                if (val) primaryUid = val;
-            } else if (!fallbackUid && /Current\s+display\s+screenshot\s+UID/i.test(text)) {
-                const val = extractLabeledValue(
-                    currentNode,
-                    /Current\s+display\s+screenshot\s+UID\s*[:：]\s*([A-Za-z0-9_-]+)/i,
-                    /Current\s+display\s+screenshot\s+UID\s*[:：]?\s*([A-Za-z0-9_-]+)/i
-                );
-                if (val) fallbackUid = val;
+            if (!primaryUid && /\bUID\b/i.test(txt) && !/screenshot\s+UID/i.test(txt)) {
+                const m = txt.match(/\bUID\s*[:：]\s*([A-Za-z0-9_-]+)/i);
+                if (m && m[1]) primaryUid = m[1];
+            } else if (!fallbackUid && /Current\s+display\s+screenshot\s+UID/i.test(txt)) {
+                const m = txt.match(/Current\s+display\s+screenshot\s+UID\s*[:：]\s*([A-Za-z0-9_-]+)/i);
+                if (m && m[1]) fallbackUid = m[1];
             }
 
-            if (!sid && /\bSID\b/i.test(text)) {
-                const val = extractLabeledValue(
-                    currentNode,
-                    /\bSID\s*[:：]\s*([A-Za-z0-9_-]+)/i,
-                    /\bSID\s*[:：]?\s*([A-Za-z0-9_-]+)/i
-                );
-                if (val) sid = val;
+            if (!sid && /\bSID\b/i.test(txt)) {
+                const m = txt.match(/\bSID\s*[:：]\s*([A-Za-z0-9_-]+)/i);
+                if (m && m[1]) sid = m[1];
             }
 
             if (primaryUid && sid) break;
         }
 
         const uid = primaryUid || fallbackUid;
-        return `${uid}|${sid}|${thumbSrc}|${thumbText}`;
+        return `${uid}|${sid}|${thumbSrc}|${thumbTime}`;
     }
 
     function getAudioContext() {
@@ -191,7 +211,7 @@
                 const osc = ctx.createOscillator();
                 const gain = ctx.createGain();
                 osc.type = 'triangle';
-                osc.frequency.setValueAtTime(1046.50, now); // High C6
+                osc.frequency.setValueAtTime(1046.50, now);
                 gain.gain.setValueAtTime(vol, now);
                 gain.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
                 osc.connect(gain); gain.connect(ctx.destination);
@@ -211,19 +231,18 @@
                 const osc = ctx.createOscillator();
                 const gain = ctx.createGain();
                 osc.type = 'triangle';
-                osc.frequency.setValueAtTime(987.77, now); // B5
-                osc.frequency.setValueAtTime(1318.51, now + 0.08); // E6
+                osc.frequency.setValueAtTime(987.77, now);
+                osc.frequency.setValueAtTime(1318.51, now + 0.08);
                 gain.gain.setValueAtTime(vol, now);
                 gain.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
                 osc.connect(gain); gain.connect(ctx.destination);
                 osc.start(now); osc.stop(now + 0.4);
             } else {
-                // Default 'chime' (Crisp Triangle Chime)
                 const osc = ctx.createOscillator();
                 const gain = ctx.createGain();
                 osc.type = 'triangle';
-                osc.frequency.setValueAtTime(587.33, now); // D5
-                osc.frequency.setValueAtTime(880, now + 0.09); // A5
+                osc.frequency.setValueAtTime(587.33, now);
+                osc.frequency.setValueAtTime(880, now + 0.09);
                 gain.gain.setValueAtTime(vol, now);
                 gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
                 osc.connect(gain); gain.connect(ctx.destination);
@@ -270,7 +289,7 @@
                     return;
                 }
                 checkCaseState();
-            }, 500);
+            }, 600);
         }
     }
 
@@ -297,25 +316,40 @@
     window.addEventListener('hashchange', toggleUI);
 
     function loadData() {
-        const savedTime = localStorage.getItem('timerSessions');
-        const savedCounts = localStorage.getItem('shiftActionCounts');
-        const timestamp = localStorage.getItem('shiftTimestamp');
-        const now = Date.now();
+        try {
+            const savedTime = localStorage.getItem('timerSessions');
+            const savedCounts = localStorage.getItem('shiftActionCounts');
+            const timestamp = localStorage.getItem('shiftTimestamp');
+            const now = Date.now();
 
-        if (timestamp && now - Number(timestamp) < 12 * 60 * 60 * 1000) {
-            if (savedTime) sessionDurations = JSON.parse(savedTime);
-            if (savedCounts) actionCounts = JSON.parse(savedCounts);
-        } else {
+            if (timestamp && now - Number(timestamp) < 12 * 60 * 60 * 1000) {
+                if (savedTime) {
+                    const parsed = JSON.parse(savedTime);
+                    sessionDurations = Array.isArray(parsed)
+                        ? parsed.slice(-MAX_SESSION_ENTRIES)
+                        : [];
+                }
+                if (savedCounts) actionCounts = JSON.parse(savedCounts);
+            } else {
+                sessionDurations = [];
+                actionCounts = { ignore: 0, punish: 0, shield: 0, tiered: 0 };
+                localStorage.setItem('shiftTimestamp', String(now));
+                saveData();
+            }
+        } catch (e) {
             sessionDurations = [];
             actionCounts = { ignore: 0, punish: 0, shield: 0, tiered: 0 };
-            localStorage.setItem('shiftTimestamp', now);
-            saveData();
         }
     }
 
     function saveData() {
-        localStorage.setItem('timerSessions', JSON.stringify(sessionDurations));
-        localStorage.setItem('shiftActionCounts', JSON.stringify(actionCounts));
+        if (sessionDurations.length > MAX_SESSION_ENTRIES) {
+            sessionDurations = sessionDurations.slice(-MAX_SESSION_ENTRIES);
+        }
+        try {
+            localStorage.setItem('timerSessions', JSON.stringify(sessionDurations));
+            localStorage.setItem('shiftActionCounts', JSON.stringify(actionCounts));
+        } catch (e) {}
     }
 
     document.addEventListener('click', (e) => {
@@ -324,7 +358,7 @@
         const btn = e.target.closest('button');
         if (!btn) return;
 
-        const text = btn.innerText.trim().toLowerCase();
+        const text = (btn.innerText || '').trim().toLowerCase();
         let changed = false;
 
         if (text === 'ignore') { actionCounts.ignore++; changed = true; }
@@ -340,7 +374,9 @@
 
     function showTimer() {
         if (!isTimerEnabled || !isOnLiveCommon()) return;
-        timerEl.classList.add('show');
+        if (!timerEl.classList.contains('show')) {
+            timerEl.classList.add('show');
+        }
         if (intervalId === null) startSession();
     }
 
@@ -348,17 +384,18 @@
         if (intervalId !== null) {
             clearInterval(intervalId);
             intervalId = null;
-            if (startTime !== null) {
-                const elapsedMs = performance.now() - startTime;
-                startTime = null;
-                if (elapsedMs >= 100) {
-                    sessionDurations.push({ duration: Math.floor(elapsedMs) / 1000, hour: new Date().getHours() });
-                    saveData();
-                    updateSummary();
-                }
-            }
-        } else {
+        }
+        if (startTime !== null) {
+            const elapsedMs = performance.now() - startTime;
             startTime = null;
+            if (elapsedMs >= MIN_SESSION_MS) {
+                sessionDurations.push({ duration: Math.floor(elapsedMs) / 1000, hour: new Date().getHours() });
+                if (sessionDurations.length > MAX_SESSION_ENTRIES) {
+                    sessionDurations = sessionDurations.slice(-MAX_SESSION_ENTRIES);
+                }
+                saveData();
+                updateSummary();
+            }
         }
     }
 
@@ -368,7 +405,7 @@
             intervalId = null;
         }
         counter = 0;
-        timerEl.textContent = counter;
+        setTimerText(0);
         timerEl.classList.remove('shake-effect', 'red-bg');
         timerEl.style.backgroundColor = 'green';
         startTime = performance.now();
@@ -382,7 +419,7 @@
                 return;
             }
             counter++;
-            timerEl.textContent = counter;
+            setTimerText(counter);
             if (counter === 12) {
                 play12SecBeep();
                 timerEl.classList.add('shake-effect', 'red-bg');
@@ -467,7 +504,7 @@
         }
 
         if (!isCaseActive || nextSig !== activeCaseSignature) {
-            if (intervalId !== null) {
+            if (intervalId !== null || startTime !== null) {
                 hideTimer();
             }
             activeCaseSignature = nextSig;
@@ -479,11 +516,9 @@
             }
 
             if (isTimerEnabled) {
-                timerEl.classList.add('show');
-                counter = 0;
-                timerEl.textContent = '0';
-                timerEl.classList.remove('red-bg', 'shake-effect');
-                timerEl.style.backgroundColor = 'green';
+                if (!timerEl.classList.contains('show')) {
+                    timerEl.classList.add('show');
+                }
                 startSession();
             }
         } else if (isTimerEnabled && !timerEl.classList.contains('show')) {
@@ -491,37 +526,17 @@
         }
     }
 
-    const observer = new MutationObserver(() => {
-        if (!isOnLiveCommon()) {
-            if (isCaseActive || activeCaseSignature !== null || intervalId !== null) {
-                hideTimer();
-                activeCaseSignature = null;
-                isCaseActive = false;
-                stopFallbackCheck();
-            }
-            return;
-        }
-
-        if (!document.querySelector('.cv-bigo-figure:not(.gray)')) {
-            if (isCaseActive || activeCaseSignature !== null || intervalId !== null) {
-                hideTimer();
-                activeCaseSignature = null;
-                isCaseActive = false;
-                stopFallbackCheck();
-            }
-        }
-
+    const observer = new MutationObserver((mutations) => {
+        if (isExtensionMutation(mutations)) return;
         if (observerTimer) clearTimeout(observerTimer);
         observerTimer = setTimeout(() => {
             observerTimer = null;
             checkCaseState();
-        }, 120);
+        }, OBSERVER_DEBOUNCE_MS);
     });
     observer.observe(document.body, {
         childList: true,
-        subtree: true,
-        attributes: true,
-        attributeFilter: ['src', 'class']
+        subtree: true
     });
 
     timerEl.addEventListener('click', () => { if (isTimerEnabled) summaryBox.classList.toggle('show'); });
