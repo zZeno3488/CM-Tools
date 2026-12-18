@@ -83,11 +83,14 @@ document.addEventListener('DOMContentLoaded', () => {
 .cv-bigo-figure:active {
     transform: scale(0.8) !important;
 }`;
-
+    let previewAudioCtx = null;
+    
     function previewSound(type, volPercent) {
         try {
             const AudioCtx = window.AudioContext || window.webkitAudioContext;
-            const ctx = new AudioCtx();
+            if (!previewAudioCtx) previewAudioCtx = new AudioCtx();
+            if (previewAudioCtx.state === 'suspended') previewAudioCtx.resume();
+            const ctx = previewAudioCtx;
             const now = ctx.currentTime;
             const vol = Math.max(0.05, Math.min(1.0, (volPercent || 70) / 100));
 
@@ -134,13 +137,69 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         } catch (e) {}
     }
+    // --- 3-TAB NAVIGATION LOGIC ---
+    const tabButtons = document.querySelectorAll('.tab-btn[data-tab]');
+    const tabPanels = {
+        audit: document.getElementById('tab-audit'),
+        visuals: document.getElementById('tab-visuals'),
+        tools: document.getElementById('tab-tools')
+    };
+    const validTabs = ['audit', 'visuals', 'tools'];
+
+    function setActiveTab(tabName, options = { save: true, scrollTop: true }) {
+        const targetTab = validTabs.includes(tabName) ? tabName : 'audit';
+        const { save = true, scrollTop = true } = options || {};
+
+        if (tabButtons && tabButtons.length) {
+            tabButtons.forEach((btn) => {
+                if (!btn) return;
+                const isActive = Boolean(btn.dataset && btn.dataset.tab === targetTab);
+                btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
+                btn.classList.toggle('active', isActive);
+            });
+        }
+
+        Object.entries(tabPanels).forEach(([key, panel]) => {
+            if (panel) {
+                panel.classList.toggle('active', key === targetTab);
+            }
+        });
+
+        if (scrollTop) {
+            try {
+                if (typeof window.scrollTo === 'function') {
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                }
+                if (document.documentElement && typeof document.documentElement.scrollTo === 'function') {
+                    document.documentElement.scrollTo({ top: 0, behavior: 'smooth' });
+                }
+                if (document.body && typeof document.body.scrollTo === 'function') {
+                    document.body.scrollTo({ top: 0, behavior: 'smooth' });
+                }
+            } catch (e) {}
+        }
+
+        if (save && typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
+            chrome.storage.local.set({ popupActiveTab: targetTab });
+        }
+    }
+
+    if (tabButtons && tabButtons.length) {
+        tabButtons.forEach((btn) => {
+            if (!btn) return;
+            btn.addEventListener('click', () => {
+                setActiveTab(btn.dataset ? btn.dataset.tab : 'audit', { save: true, scrollTop: true });
+            });
+        });
+    }
 
     chrome.storage.local.get([
         ...toggleIds, ...Object.keys(defaultKeys),
         'customTagText', 'customStylusCSS', 'lockDuration', 'stylusStudioSettings', 'textHighlighterRules',
         'caseSoundType', 'caseSoundVolume',
-        'keyReturnWa', 'customWorkingTime', 'customWorkingVolume'
+        'keyReturnWa', 'customWorkingTime', 'customWorkingVolume', 'popupActiveTab'
     ], (result) => {
+        setActiveTab(result.popupActiveTab || 'audit', { save: false, scrollTop: false });
 
         toggleIds.forEach(id => {
             const el = document.getElementById(id);
