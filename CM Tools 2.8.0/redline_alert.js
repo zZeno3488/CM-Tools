@@ -2,24 +2,18 @@
     'use strict';
 
     let config = { enableRedlineAlert: true };
-    
-    chrome.storage.local.get(['enableRedlineAlert'], (result) => {
-        if (result.enableRedlineAlert !== undefined) config.enableRedlineAlert = result.enableRedlineAlert;
-    });
-
-    chrome.storage.onChanged.addListener((changes) => {
-        if (changes.enableRedlineAlert) config.enableRedlineAlert = changes.enableRedlineAlert.newValue;
-    });
+    let warningStartTime = null;
+    let scanIntervalId = null;
 
     const style = document.createElement('style');
     style.textContent = `
-        @keyframes pulse-critical {
+        @keyframes cm-redline-pulse-anim {
             0% { box-shadow: 0 0 15px rgba(255, 0, 0, 0.8); background-color: rgba(220, 0, 0, 0.95); }
             50% { box-shadow: 0 0 40px rgba(255, 0, 0, 1); background-color: rgba(255, 60, 60, 1); }
             100% { box-shadow: 0 0 15px rgba(255, 0, 0, 0.8); background-color: rgba(220, 0, 0, 0.95); }
         }
-        .critical-pulse {
-            animation: pulse-critical 1s infinite !important;
+        .cm-redline-pulse {
+            animation: cm-redline-pulse-anim 1s infinite !important;
         }
     `;
     document.head.appendChild(style);
@@ -49,19 +43,56 @@
     `;
     document.body.appendChild(largeAlertBox);
 
-    let warningStartTime = null;
+    function hideAlert() {
+        warningStartTime = null;
+        largeAlertBox.style.display = 'none';
+        largeAlertBox.classList.remove('cm-redline-pulse');
+    }
+
+    function hasRedlineWarningText() {
+        if (!document.body) return false;
+        const walker = document.createTreeWalker(
+            document.body,
+            NodeFilter.SHOW_TEXT,
+            {
+                acceptNode(node) {
+                    const parent = node.parentElement;
+                    if (!parent) return NodeFilter.FILTER_REJECT;
+                    const tag = parent.tagName;
+                    if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'NOSCRIPT') {
+                        return NodeFilter.FILTER_REJECT;
+                    }
+                    if (parent.closest && parent.closest('#cm-redline-alert')) {
+                        return NodeFilter.FILTER_REJECT;
+                    }
+                    return NodeFilter.FILTER_ACCEPT;
+                }
+            }
+        );
+
+        let currentNode;
+        while ((currentNode = walker.nextNode())) {
+            const text = currentNode.nodeValue;
+            if (text && (text.includes('Red-line Risk Warning') || text.includes('Red-line risk warning'))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    function shouldMonitor() {
+        return Boolean(config.enableRedlineAlert && window.location.hash.includes('tags/audit/live-common'));
+    }
 
     function scanAndDisplay() {
-        if (!window.location.hash.includes('tags/audit/live-common') || !config.enableRedlineAlert) {
-            largeAlertBox.style.display = 'none';
-            warningStartTime = null;
+        if (!shouldMonitor()) {
+            hideAlert();
+            syncInterval();
             return;
         }
 
-        const pageText = document.body.innerText || "";
-        const hasWarning = pageText.includes('Red-line Risk Warning') || pageText.includes('Red-line risk warning');
-
-        largeAlertBox.classList.remove('critical-pulse');
+        const hasWarning = hasRedlineWarningText();
+        largeAlertBox.classList.remove('cm-redline-pulse');
 
         if (hasWarning) {
             if (!warningStartTime) {
@@ -75,13 +106,40 @@
 
             largeAlertBox.style.display = 'block';
             largeAlertBox.textContent = `⚠️ RED-LINE RISK WARNING ⚠️${timerString}`;
-            largeAlertBox.classList.add('critical-pulse');
+            largeAlertBox.classList.add('cm-redline-pulse');
         } else {
-            warningStartTime = null;
-            largeAlertBox.style.display = 'none';
+            hideAlert();
         }
     }
 
-    // Check twice a second to smoothly update the timer and catch warnings instantly
-    setInterval(scanAndDisplay, 500);
+    function syncInterval() {
+        if (shouldMonitor()) {
+            scanAndDisplay();
+            if (!scanIntervalId) {
+                scanIntervalId = setInterval(scanAndDisplay, 500);
+            }
+        } else {
+            if (scanIntervalId) {
+                clearInterval(scanIntervalId);
+                scanIntervalId = null;
+            }
+            hideAlert();
+        }
+    }
+
+    chrome.storage.local.get(['enableRedlineAlert'], (result) => {
+        if (result.enableRedlineAlert !== undefined) {
+            config.enableRedlineAlert = result.enableRedlineAlert;
+        }
+        syncInterval();
+    });
+
+    chrome.storage.onChanged.addListener((changes) => {
+        if (changes.enableRedlineAlert) {
+            config.enableRedlineAlert = changes.enableRedlineAlert.newValue;
+            syncInterval();
+        }
+    });
+
+    window.addEventListener('hashchange', syncInterval);
 })();
