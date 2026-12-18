@@ -8,6 +8,7 @@
     let isTrackerEnabled = true;
     let currentTagText = 'BD-GX3488';
     let isCaseActive = false;
+    let activeCaseSignature = null;
 
     const style = document.createElement('style');
     style.id = 'summary-box-style';
@@ -46,6 +47,107 @@
     let actionCounts = { ignore: 0, punish: 0, shield: 0, tiered: 0 };
     let counter = 0, intervalId = null, startTime = null;
     let sharedAudioCtx = null;
+    let observerTimer = null;
+    let fallbackCheckId = null;
+
+    function isOnLiveCommon() {
+        return window.location.hash.includes('tags/audit/live-common');
+    }
+
+    function extractLabeledValue(textNode, labelRegex, parentValueRegex) {
+        const raw = textNode.nodeValue || '';
+        const directMatch = raw.match(labelRegex);
+        if (directMatch && directMatch[1]) {
+            return directMatch[1].trim();
+        }
+        const parent = textNode.parentElement;
+        if (!parent) return '';
+        const parentText = (parent.textContent || '').replace(/\s+/g, ' ').trim();
+        const parentMatch = parentText.match(parentValueRegex);
+        if (parentMatch && parentMatch[1]) {
+            return parentMatch[1].trim();
+        }
+        const nextSiblingText = parent.nextElementSibling
+            ? (parent.nextElementSibling.textContent || '').replace(/\s+/g, ' ').trim()
+            : '';
+        if (nextSiblingText) {
+            const tokenMatch = nextSiblingText.match(/^([A-Za-z0-9_-]+)/);
+            if (tokenMatch && tokenMatch[1]) {
+                return tokenMatch[1].trim();
+            }
+        }
+        return '';
+    }
+
+    function getActiveCaseSignature() {
+        if (!isOnLiveCommon() || !document.body) return null;
+
+        const firstActiveFigure = document.querySelector('.cv-bigo-figure:not(.gray)');
+        if (!firstActiveFigure) return null;
+
+        const firstImg = firstActiveFigure.querySelector('img');
+        const thumbSrc = firstImg ? (firstImg.getAttribute('src') || firstImg.src || '').trim() : '';
+        const thumbText = (firstActiveFigure.textContent || '').replace(/\s+/g, ' ').trim();
+
+        let primaryUid = '';
+        let fallbackUid = '';
+        let sid = '';
+
+        const walker = document.createTreeWalker(
+            document.body,
+            NodeFilter.SHOW_TEXT,
+            {
+                acceptNode(node) {
+                    const parent = node.parentElement;
+                    if (!parent) return NodeFilter.FILTER_REJECT;
+                    const tag = parent.tagName;
+                    if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'NOSCRIPT') {
+                        return NodeFilter.FILTER_REJECT;
+                    }
+                    if (parent.closest && (parent.closest('#countdown-timer') || parent.closest('#summary-box') || parent.closest('#cm-redline-alert'))) {
+                        return NodeFilter.FILTER_REJECT;
+                    }
+                    return NodeFilter.FILTER_ACCEPT;
+                }
+            }
+        );
+
+        let currentNode;
+        while ((currentNode = walker.nextNode())) {
+            const text = currentNode.nodeValue;
+            if (!text) continue;
+
+            if (!primaryUid && /\bUID\b/i.test(text) && !/screenshot\s+UID/i.test(text)) {
+                const val = extractLabeledValue(
+                    currentNode,
+                    /\bUID\s*[:：]\s*([A-Za-z0-9_-]+)/i,
+                    /\bUID\s*[:：]?\s*([A-Za-z0-9_-]+)/i
+                );
+                if (val) primaryUid = val;
+            } else if (!fallbackUid && /Current\s+display\s+screenshot\s+UID/i.test(text)) {
+                const val = extractLabeledValue(
+                    currentNode,
+                    /Current\s+display\s+screenshot\s+UID\s*[:：]\s*([A-Za-z0-9_-]+)/i,
+                    /Current\s+display\s+screenshot\s+UID\s*[:：]?\s*([A-Za-z0-9_-]+)/i
+                );
+                if (val) fallbackUid = val;
+            }
+
+            if (!sid && /\bSID\b/i.test(text)) {
+                const val = extractLabeledValue(
+                    currentNode,
+                    /\bSID\s*[:：]\s*([A-Za-z0-9_-]+)/i,
+                    /\bSID\s*[:：]?\s*([A-Za-z0-9_-]+)/i
+                );
+                if (val) sid = val;
+            }
+
+            if (primaryUid && sid) break;
+        }
+
+        const uid = primaryUid || fallbackUid;
+        return `${uid}|${sid}|${thumbSrc}|${thumbText}`;
+    }
 
     function getAudioContext() {
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
@@ -160,13 +262,35 @@
         }
     });
 
+    function startFallbackCheck() {
+        if (!fallbackCheckId) {
+            fallbackCheckId = setInterval(() => {
+                if (!isCaseActive) {
+                    stopFallbackCheck();
+                    return;
+                }
+                checkCaseState();
+            }, 500);
+        }
+    }
+
+    function stopFallbackCheck() {
+        if (fallbackCheckId) {
+            clearInterval(fallbackCheckId);
+            fallbackCheckId = null;
+        }
+    }
+
     function toggleUI() {
-        if (!isTimerEnabled || !window.location.hash.includes('tags/audit/live-common')) {
+        if (!isTimerEnabled || !isOnLiveCommon()) {
             timerEl.classList.remove('show');
             summaryBox.classList.remove('show');
-            if (intervalId) hideTimer();
+            hideTimer();
+            activeCaseSignature = null;
+            isCaseActive = false;
+            stopFallbackCheck();
         } else {
-            if (document.querySelector('.cv-bigo-figure:not(.gray)')) showTimer();
+            checkCaseState();
         }
     }
 
@@ -195,7 +319,7 @@
     }
 
     document.addEventListener('click', (e) => {
-        if (!isTrackerEnabled || !window.location.hash.includes('tags/audit/live-common')) return;
+        if (!isTrackerEnabled || !isOnLiveCommon()) return;
 
         const btn = e.target.closest('button');
         if (!btn) return;
@@ -215,35 +339,58 @@
     });
 
     function showTimer() {
-        if (!isTimerEnabled || !window.location.hash.includes('tags/audit/live-common')) return;
+        if (!isTimerEnabled || !isOnLiveCommon()) return;
         timerEl.classList.add('show');
-        if (!intervalId) startSession();
+        if (intervalId === null) startSession();
     }
 
     function hideTimer() {
-        if (intervalId) {
+        if (intervalId !== null) {
             clearInterval(intervalId);
             intervalId = null;
-            sessionDurations.push({ duration: Math.floor(performance.now() - startTime) / 1000, hour: new Date().getHours() });
-            saveData();
-            updateSummary();
+            if (startTime !== null) {
+                const elapsedMs = performance.now() - startTime;
+                startTime = null;
+                if (elapsedMs >= 100) {
+                    sessionDurations.push({ duration: Math.floor(elapsedMs) / 1000, hour: new Date().getHours() });
+                    saveData();
+                    updateSummary();
+                }
+            }
+        } else {
+            startTime = null;
         }
     }
 
     function startSession() {
-        counter = 0; timerEl.textContent = counter;
+        if (intervalId !== null) {
+            clearInterval(intervalId);
+            intervalId = null;
+        }
+        counter = 0;
+        timerEl.textContent = counter;
         timerEl.classList.remove('shake-effect', 'red-bg');
         timerEl.style.backgroundColor = 'green';
         startTime = performance.now();
 
         intervalId = setInterval(() => {
-            if (!isTimerEnabled || !window.location.hash.includes('tags/audit/live-common')) return hideTimer();
-            counter++; timerEl.textContent = counter;
+            if (!isTimerEnabled || !isOnLiveCommon()) {
+                hideTimer();
+                activeCaseSignature = null;
+                isCaseActive = false;
+                stopFallbackCheck();
+                return;
+            }
+            counter++;
+            timerEl.textContent = counter;
             if (counter === 12) {
                 play12SecBeep();
                 timerEl.classList.add('shake-effect', 'red-bg');
             }
-            if (counter >= 200) { clearInterval(intervalId); intervalId = null; }
+            if (counter >= 200) {
+                clearInterval(intervalId);
+                intervalId = null;
+            }
         }, 1000);
     }
 
@@ -300,36 +447,82 @@
         summaryBox.innerHTML = html;
     }
 
-    let observerTimer = null;
     function checkCaseState() {
-        if (!window.location.hash.includes('tags/audit/live-common')) {
-            isCaseActive = false;
+        if (!isOnLiveCommon()) {
             hideTimer();
+            isCaseActive = false;
+            activeCaseSignature = null;
+            stopFallbackCheck();
             return;
         }
 
-        const hasCase = Boolean(document.querySelector('.cv-bigo-figure:not(.gray)'));
+        const nextSig = getActiveCaseSignature();
 
-        if (hasCase) {
-            if (!isCaseActive) {
-                isCaseActive = true;
+        if (nextSig === null) {
+            hideTimer();
+            isCaseActive = false;
+            activeCaseSignature = null;
+            stopFallbackCheck();
+            return;
+        }
+
+        if (!isCaseActive || nextSig !== activeCaseSignature) {
+            if (intervalId !== null) {
+                hideTimer();
+            }
+            activeCaseSignature = nextSig;
+            isCaseActive = true;
+            startFallbackCheck();
+
+            if (isCaseSoundEnabled) {
                 playCaseArrivalSound();
             }
-            if (isTimerEnabled) showTimer();
-        } else {
-            isCaseActive = false;
-            hideTimer();
+
+            if (isTimerEnabled) {
+                timerEl.classList.add('show');
+                counter = 0;
+                timerEl.textContent = '0';
+                timerEl.classList.remove('red-bg', 'shake-effect');
+                timerEl.style.backgroundColor = 'green';
+                startSession();
+            }
+        } else if (isTimerEnabled && !timerEl.classList.contains('show')) {
+            showTimer();
         }
     }
 
     const observer = new MutationObserver(() => {
+        if (!isOnLiveCommon()) {
+            if (isCaseActive || activeCaseSignature !== null || intervalId !== null) {
+                hideTimer();
+                activeCaseSignature = null;
+                isCaseActive = false;
+                stopFallbackCheck();
+            }
+            return;
+        }
+
+        if (!document.querySelector('.cv-bigo-figure:not(.gray)')) {
+            if (isCaseActive || activeCaseSignature !== null || intervalId !== null) {
+                hideTimer();
+                activeCaseSignature = null;
+                isCaseActive = false;
+                stopFallbackCheck();
+            }
+        }
+
         if (observerTimer) clearTimeout(observerTimer);
         observerTimer = setTimeout(() => {
             observerTimer = null;
             checkCaseState();
         }, 120);
     });
-    observer.observe(document.body, { childList: true, subtree: true });
+    observer.observe(document.body, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: ['src', 'class']
+    });
 
     timerEl.addEventListener('click', () => { if (isTimerEnabled) summaryBox.classList.toggle('show'); });
 
