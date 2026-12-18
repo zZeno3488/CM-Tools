@@ -25,8 +25,7 @@
     "downloads"
   ],
   "host_permissions": [
-    "<all_urls>",
-    "*://*/*"
+    "<all_urls>"
   ],
   "action": {
     "default_title": "CM Tools",
@@ -124,7 +123,8 @@
   "web_accessible_resources": [
     {
       "resources": [
-        "inject_script.js"
+        "inject_script.js",
+        "icon.png"
       ],
       "matches": [
         "<all_urls>"

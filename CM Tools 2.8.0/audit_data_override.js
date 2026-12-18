@@ -2,6 +2,25 @@ let enableWT = false;
 let enableWV = false;
 let targetWT = "8.00h";
 let targetWV = "1000";
+let overrideInterval = null;
+let isObserverActive = false;
+
+function restoreOverriddenCells() {
+  document.querySelectorAll("td[data-cm-orig-wt]").forEach((cell) => {
+    const orig = cell.dataset.cmOrigWt;
+    if (orig !== undefined && cell.textContent.trim() !== orig) {
+      cell.textContent = orig;
+    }
+    delete cell.dataset.cmOrigWt;
+  });
+  document.querySelectorAll("td[data-cm-orig-wv]").forEach((cell) => {
+    const orig = cell.dataset.cmOrigWv;
+    if (orig !== undefined && cell.textContent.trim() !== orig) {
+      cell.textContent = orig;
+    }
+    delete cell.dataset.cmOrigWv;
+  });
+}
 
 function loadAuditOverrideConfig() {
   chrome.storage.local.get(
@@ -11,7 +30,13 @@ function loadAuditOverrideConfig() {
       enableWV = res.enableWorkingVolume === true;
       targetWT = (res.customWorkingTime !== undefined && res.customWorkingTime !== "") ? String(res.customWorkingTime).trim() : "8.00h";
       targetWV = (res.customWorkingVolume !== undefined && res.customWorkingVolume !== "") ? String(res.customWorkingVolume).trim() : "1000";
-      applyAuditDataOverride();
+      if (enableWT || enableWV) {
+        startAuditOverrideMonitoring();
+        applyAuditDataOverride();
+      } else {
+        stopAuditOverrideMonitoring();
+        restoreOverriddenCells();
+      }
     }
   );
 }
@@ -77,6 +102,7 @@ function updateAuditRowCells(tr, wtIdx, wvIdx) {
 
 let isApplyingOverride = false;
 function applyAuditDataOverride() {
+  if (!enableWT && !enableWV) return;
   if (isApplyingOverride) return;
   isApplyingOverride = true;
   try {
@@ -116,19 +142,35 @@ function applyAuditDataOverride() {
   }
 }
 
-loadAuditOverrideConfig();
-
 const auditObserver = new MutationObserver(() => {
   if (!isApplyingOverride) {
     applyAuditDataOverride();
   }
 });
 
-if (document.documentElement) {
-  auditObserver.observe(document.documentElement, {
-    childList: true,
-    subtree: true,
-    characterData: true
-  });
+function startAuditOverrideMonitoring() {
+  if (!isObserverActive && document.documentElement) {
+    auditObserver.observe(document.documentElement, {
+      childList: true,
+      subtree: true,
+      characterData: true
+    });
+    isObserverActive = true;
+  }
+  if (!overrideInterval) {
+    overrideInterval = setInterval(applyAuditDataOverride, 500);
+  }
 }
-setInterval(applyAuditDataOverride, 500);
+
+function stopAuditOverrideMonitoring() {
+  if (isObserverActive) {
+    auditObserver.disconnect();
+    isObserverActive = false;
+  }
+  if (overrideInterval) {
+    clearInterval(overrideInterval);
+    overrideInterval = null;
+  }
+}
+
+loadAuditOverrideConfig();

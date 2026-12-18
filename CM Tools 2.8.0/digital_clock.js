@@ -7,6 +7,8 @@
     let timeTextSpan = null;
     let timeInterval = null;
     let resizeObserver = null;
+    let onDocMouseMove = null;
+    let onDocMouseUp = null;
 
     // Helper function to check if we are on the live case webpage
     function isCorrectPage() {
@@ -77,20 +79,24 @@
             clockContainer.style.boxShadow = '0 4px 15px rgba(0, 255, 255, 0.6)';
         });
 
-        document.addEventListener('mousemove', (e) => {
-            if (!isDragging) return;
+        onDocMouseMove = (e) => {
+            if (!isDragging || !clockContainer) return;
             clockContainer.style.left = (e.clientX - dragX) + 'px';
             clockContainer.style.top = (e.clientY - dragY) + 'px';
             clockContainer.style.right = 'auto'; // Release the right anchor
-        });
+        };
+        document.addEventListener('mousemove', onDocMouseMove);
 
-        document.addEventListener('mouseup', () => {
+        onDocMouseUp = () => {
             if (isDragging) {
                 isDragging = false;
-                clockContainer.style.cursor = 'grab';
-                clockContainer.style.boxShadow = '0 4px 10px rgba(0, 255, 255, 0.2)';
+                if (clockContainer) {
+                    clockContainer.style.cursor = 'grab';
+                    clockContainer.style.boxShadow = '0 4px 10px rgba(0, 255, 255, 0.2)';
+                }
             }
-        });
+        };
+        document.addEventListener('mouseup', onDocMouseUp);
 
         // Initialize and start the timer
         updateTime();
@@ -120,8 +126,19 @@
     }
 
     function destroyClock() {
+        if (onDocMouseMove) {
+            document.removeEventListener('mousemove', onDocMouseMove);
+            onDocMouseMove = null;
+        }
+        if (onDocMouseUp) {
+            document.removeEventListener('mouseup', onDocMouseUp);
+            onDocMouseUp = null;
+        }
+        if (resizeObserver) {
+            resizeObserver.disconnect();
+            resizeObserver = null;
+        }
         if (clockContainer) {
-            if (resizeObserver) resizeObserver.disconnect();
             clockContainer.remove();
             clockContainer = null;
             timeTextSpan = null;
